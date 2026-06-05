@@ -58,6 +58,9 @@ async function openaiChat(
   maxTokens: number,
   temperature: number
 ): Promise<ChatCompletionResult> {
+  console.log("OpenAI 请求参数:", { model, maxTokens, temperature });
+  console.log("消息数量:", messages.length);
+
   const response = await openai.chat.completions.create({
     model,
     messages,
@@ -65,9 +68,16 @@ async function openaiChat(
     temperature,
   });
 
+  console.log("OpenAI 原始响应:", JSON.stringify(response, null, 2));
+
   const choice = response.choices[0];
+  const content = choice.message.content || "";
+
+  console.log("提取的内容:", content);
+  console.log("内容长度:", content.length);
+
   return {
-    content: choice.message.content || "",
+    content,
     provider: "openai",
     model,
     usage: response.usage
