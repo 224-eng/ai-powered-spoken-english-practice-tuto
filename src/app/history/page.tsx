@@ -1,20 +1,103 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import { HistoryList } from "@/components/history/HistoryList";
+import { Button } from "@/components/ui/button";
+
+interface HistoryItem {
+  id: string;
+  sceneId: string;
+  sceneName: string;
+  sceneIcon: string;
+  persona: string;
+  difficulty: string;
+  status: string;
+  totalTurns: number;
+  averageScore: number;
+  duration: number;
+  durationFormatted: string;
+  startedAt: string;
+  endedAt: string | null;
+}
+
 export default function HistoryPage() {
+  const [items, setItems] = useState<HistoryItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchHistory = async (pageNum: number) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10`);
+      const result = await response.json();
+
+      if (result.success) {
+        if (pageNum === 1) {
+          setItems(result.data.items);
+        } else {
+          setItems((prev) => [...prev, ...result.data.items]);
+        }
+        setTotal(result.data.total);
+        setHasMore(result.data.hasMore);
+      } else {
+        setError(result.error || "加载失败");
+      }
+    } catch (err) {
+      setError("加载历史记录失败");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory(1);
+  }, []);
+
+  const handleLoadMore = () => {
+    const nextPage = page + 1;
+    setPage(nextPage);
+    fetchHistory(nextPage);
+  };
+
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-2xl space-y-6 p-8">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">练习历史</h1>
-        <p className="mt-2 text-[13px] text-muted-foreground">
-          查看过往练习记录和成绩
+        <h1 className="text-2xl font-semibold tracking-tight">练习历史</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          共 {total} 条记录
         </p>
       </div>
-      <div className="rounded-xl border border-border/60 bg-card p-12 text-center">
-        <p className="text-[13px] text-muted-foreground">
-          暂无练习记录
-        </p>
-        <p className="mt-1 text-[12px] text-muted-foreground/60">
-          完成第一次口语练习后，记录将显示在这里
-        </p>
-      </div>
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          {error}
+        </div>
+      )}
+
+      <HistoryList items={items} />
+
+      {hasMore && (
+        <div className="flex justify-center">
+          <Button
+            variant="outline"
+            onClick={handleLoadMore}
+            disabled={isLoading}
+          >
+            {isLoading ? "加载中..." : "加载更多"}
+          </Button>
+        </div>
+      )}
+
+      {isLoading && items.length === 0 && (
+        <div className="flex justify-center p-8">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
+        </div>
+      )}
     </div>
   );
 }
