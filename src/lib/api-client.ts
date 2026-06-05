@@ -19,3 +19,21 @@ export async function transcribeAudioAPI(
 
   return result.data;
 }
+
+export async function synthesizeSpeechAPI(
+  text: string,
+  voice?: string
+): Promise<Blob> {
+  const response = await fetch("/api/voice/synthesize", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, voice }),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "语音合成失败");
+  }
+
+  return response.blob();
+}
