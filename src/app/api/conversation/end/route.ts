@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { reportGenerator } from "@/modules/report";
 
 interface EndConversationRequest {
   sessionId: string;
@@ -60,6 +61,11 @@ export async function POST(request: NextRequest) {
         duration,
         averageScore,
       },
+    });
+
+    // 自动生成报告（异步，不阻塞响应）
+    reportGenerator.generateReport(sessionId).catch((err) => {
+      console.error("自动生成报告失败:", err);
     });
 
     return NextResponse.json({
