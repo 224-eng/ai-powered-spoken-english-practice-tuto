@@ -1,0 +1,68 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { pointsService } from "@/modules/user-data";
+
+export async function GET(request: NextRequest) {
+  try {
+    const userId = "default-user";
+
+    // 获取用户信息
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "用户不存在" },
+        { status: 404 }
+      );
+    }
+
+    // 获取积分历史
+    const pointsHistory = await pointsService.getPointsHistory(userId, { limit: 10 });
+
+    // 获取练习统计
+    const totalSessions = await prisma.session.count({
+      where: { userId },
+    });
+
+    const completedSessions = await prisma.session.count({
+      where: { userId, status: "completed" },
+    });
+
+    const totalTurns = await prisma.session.aggregate({
+      where: { userId, status: "completed" },
+      _sum: { totalTurns: true },
+    });
+
+    const averageScore = await prisma.session.aggregate({
+      where: { userId, status: "completed", averageScore: { gt: 0 } },
+      _avg: { averageScore: true },
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        user: {
+          id: user.id,
+          displayName: user.displayName || "学习者",
+          totalPoints: user.totalPoints,
+          createdAt: user.createdAt,
+        },
+        stats: {
+          totalSessions,
+          completedSessions,
+          totalTurns: totalTurns._sum.totalTurns || 0,
+          averageScore: Math.round(averageScore._avg.averageScore || 0),
+        },
+        pointsHistory,
+      },
+    });
+  } catch (error) {
+    console.error("获取用户信息失败:", error);
+    return NextResponse.json(
+      { success: false, error: "获取用户信息失败" },
+      { status: 500 }
+    );
+  }
+}
