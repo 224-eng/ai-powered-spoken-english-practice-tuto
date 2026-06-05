@@ -3,7 +3,7 @@
 import { useState, useRef, useCallback } from "react";
 
 interface UseRecorderOptions {
-  maxDuration?: number; // 最大录音时长（毫秒），默认 12000ms (12秒)
+  maxDuration?: number; // 最大录音时长（毫秒），默认 60000ms (1分钟)
   onMaxDuration?: () => void; // 达到最大时长时的回调
   onRecordingComplete?: (audioBlob: Blob) => void; // 录音完成回调
 }
@@ -22,7 +22,7 @@ interface UseRecorderReturn {
 }
 
 export function useRecorder(options: UseRecorderOptions = {}): UseRecorderReturn {
-  const { maxDuration = 12000, onMaxDuration, onRecordingComplete } = options;
+  const { maxDuration = 60000, onMaxDuration, onRecordingComplete } = options;
 
   const [isRecording, setIsRecording] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
