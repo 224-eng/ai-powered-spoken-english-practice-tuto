@@ -5,7 +5,18 @@ import { useParams, useRouter } from "next/navigation";
 import { ChatBubble } from "@/components/conversation/ChatBubble";
 import { RecordButton } from "@/components/ui/record-button";
 import { Button } from "@/components/ui/button";
-import { transcribeAudioAPI, synthesizeSpeechAPI, replyConversationAPI, endConversationAPI } from "@/lib/api-client";
+import { ScoreOverview } from "@/components/assessment/ScoreDisplay";
+import { WordHighlight } from "@/components/assessment/WordHighlight";
+import { ErrorList } from "@/components/assessment/ErrorList";
+import {
+  transcribeAudioAPI,
+  synthesizeSpeechAPI,
+  replyConversationAPI,
+  endConversationAPI,
+  assessPronunciationAPI,
+  checkGrammarAPI,
+} from "@/lib/api-client";
+import type { AssessPronunciationResult, CheckGrammarResult } from "@/lib/api-client";
 
 interface Message {
   id: string;
@@ -13,6 +24,8 @@ interface Message {
   content: string;
   timestamp: string;
   audioUrl?: string;
+  assessment?: AssessPronunciationResult;
+  grammar?: CheckGrammarResult;
 }
 
 export default function PracticePage() {
@@ -59,23 +72,58 @@ export default function PracticePage() {
     try {
       // 1. 语音识别
       const transcription = await transcribeAudioAPI(audioBlob);
+      const userText = transcription.text;
+      const turnIndex = messages.length;
 
-      // 2. 添加用户消息
+      // 2. 添加用户消息（先不包含评分）
+      const userMessageId = `user-${Date.now()}`;
       const userMessage: Message = {
-        id: `user-${Date.now()}`,
+        id: userMessageId,
         role: "user",
-        content: transcription.text,
+        content: userText,
         timestamp: new Date().toLocaleTimeString(),
       };
       setMessages((prev) => [...prev, userMessage]);
 
-      // 3. 调用对话回复 API
-      const replyResult = await replyConversationAPI({
-        sessionId,
-        userMessage: transcription.text,
-      });
+      // 3. 并行调用发音评分、语法纠错和对话回复
+      const [pronunciationResult, grammarResult, replyResult] = await Promise.all([
+        assessPronunciationAPI({
+          sessionId,
+          turnIndex,
+          userText,
+          expectedText: messages[messages.length - 1]?.content || "",
+        }).catch((err) => {
+          console.error("发音评分失败:", err);
+          return null;
+        }),
+        checkGrammarAPI({
+          sessionId,
+          turnIndex,
+          text: userText,
+        }).catch((err) => {
+          console.error("语法检查失败:", err);
+          return null;
+        }),
+        replyConversationAPI({
+          sessionId,
+          userMessage: userText,
+        }),
+      ]);
 
-      // 4. 添加 AI 回复
+      // 4. 更新用户消息，添加评分结果
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === userMessageId
+            ? {
+                ...msg,
+                assessment: pronunciationResult || undefined,
+                grammar: grammarResult || undefined,
+              }
+            : msg
+        )
+      );
+
+      // 5. 添加 AI 回复
       const aiMessage: Message = {
         id: `ai-${Date.now()}`,
         role: "assistant",
@@ -84,11 +132,11 @@ export default function PracticePage() {
       };
       setMessages((prev) => [...prev, aiMessage]);
 
-      // 5. 更新轮次
+      // 6. 更新轮次
       setTotalTurns(replyResult.totalTurns);
       setIsMaxTurns(replyResult.isMaxTurns);
 
-      // 6. 生成 AI 语音
+      // 7. 生成 AI 语音
       try {
         const audioBlob = await synthesizeSpeechAPI(replyResult.reply);
         const audioUrl = URL.createObjectURL(audioBlob);
@@ -146,6 +194,34 @@ export default function PracticePage() {
             {message.audioUrl && (
               <div className="ml-11">
                 <audio controls src={message.audioUrl} className="h-8 w-64" />
+              </div>
+            )}
+            {/* 发音评分 */}
+            {message.assessment && (
+              <div className="ml-11 space-y-3 rounded-lg border border-border p-4">
+                <ScoreOverview
+                  overallScore={message.assessment.overallScore}
+                  fluency={message.assessment.fluency}
+                  accuracy={message.assessment.accuracy}
+                  completeness={message.assessment.completeness}
+                />
+                {message.assessment.wordScores.length > 0 && (
+                  <div>
+                    <p className="mb-2 text-xs font-medium text-muted-foreground">单词评分</p>
+                    <WordHighlight wordScores={message.assessment.wordScores} />
+                  </div>
+                )}
+                {message.assessment.feedback && (
+                  <p className="text-sm text-muted-foreground">
+                    {message.assessment.feedback}
+                  </p>
+                )}
+              </div>
+            )}
+            {/* 语法纠错 */}
+            {message.grammar && message.grammar.hasErrors && (
+              <div className="ml-11">
+                <ErrorList corrections={message.grammar.corrections} />
               </div>
             )}
           </div>
