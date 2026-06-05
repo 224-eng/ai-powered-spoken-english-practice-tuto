@@ -1,14 +1,19 @@
-import Link from "next/link";
+"use client";
 
-const scenes = [
-  { id: "interview", name: "求职面试", desc: "模拟真实英文面试，练习自我介绍与回答技巧", icon: "💼" },
-  { id: "restaurant", name: "餐厅点餐", desc: "从进店到结账，掌握地道的用餐英语", icon: "🍽️" },
-  { id: "meeting", name: "商务会议", desc: "提升职场英语，自信参与国际会议讨论", icon: "📊" },
-  { id: "hotel", name: "酒店入住", desc: "预订、入住、退房全流程英语对话", icon: "🏨" },
-  { id: "shopping", name: "商场购物", desc: "询价、试穿、结账，实用购物英语", icon: "🛍️" },
-];
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { SceneSelector } from "@/components/conversation/SceneSelector";
+import { Scene } from "@/modules/conversation/scenes";
 
 export default function HomePage() {
+  const [selectedScene, setSelectedScene] = useState<Scene | null>(null);
+  const router = useRouter();
+
+  const handleSceneSelect = (scene: Scene) => {
+    setSelectedScene(scene);
+    router.push(`/practice/${scene.id}`);
+  };
+
   return (
     <div className="space-y-16">
       {/* Hero */}
@@ -27,23 +32,10 @@ export default function HomePage() {
         <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
           选择场景
         </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {scenes.map((scene) => (
-            <Link
-              key={scene.id}
-              href={`/practice/${scene.id}`}
-              className="group rounded-xl border border-border/60 bg-card p-5 transition-all duration-200 hover:border-border hover:shadow-sm"
-            >
-              <div className="text-2xl">{scene.icon}</div>
-              <h3 className="mt-3 text-[15px] font-medium text-card-foreground">
-                {scene.name}
-              </h3>
-              <p className="mt-1.5 text-[13px] leading-relaxed text-muted-foreground">
-                {scene.desc}
-              </p>
-            </Link>
-          ))}
-        </div>
+        <SceneSelector
+          selectedSceneId={selectedScene?.id ?? null}
+          onSceneSelect={handleSceneSelect}
+        />
       </section>
 
       {/* Feature hint */}
