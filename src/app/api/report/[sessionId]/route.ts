@@ -22,10 +22,19 @@ export async function GET(
     });
 
     if (existingReport) {
+      // 获取场景名称
+      const session = await prisma.session.findUnique({
+        where: { id: sessionId },
+        select: { sceneId: true },
+      });
+      const { getSceneById } = await import("@/modules/conversation/scenes");
+      const scene = session ? getSceneById(session.sceneId) : null;
+
       return NextResponse.json({
         success: true,
         data: {
           sessionId,
+          sceneName: scene?.name || "口语练习",
           content: existingReport.content,
           averageScore: existingReport.averageScore,
           totalTurns: existingReport.totalTurns,

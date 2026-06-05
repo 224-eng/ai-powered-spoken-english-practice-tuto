@@ -1,4 +1,4 @@
-export { transcribeAudio, transcribeAudioWithTimestamps } from "./services/asr.service";
+export { transcribeAudio } from "./services/asr.service";
 export type { TranscriptionResult } from "./services/asr.service";
 
 export { synthesizeSpeech } from "./services/tts.service";
