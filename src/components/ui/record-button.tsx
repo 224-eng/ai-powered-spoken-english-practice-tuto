@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { useRecorder } from "@/hooks/useRecorder";
 import { Button } from "@/components/ui/button";
 import { Mic, Square } from "lucide-react";
@@ -24,23 +23,14 @@ export function RecordButton({
   const {
     isRecording,
     recordingTime,
-    audioBlob,
     startRecording,
     stopRecording,
     error,
   } = useRecorder({
     maxDuration,
     onMaxDuration,
+    onRecordingComplete,
   });
-
-  const prevIsRecording = useRef(isRecording);
-
-  useEffect(() => {
-    if (prevIsRecording.current && !isRecording && audioBlob) {
-      onRecordingComplete(audioBlob);
-    }
-    prevIsRecording.current = isRecording;
-  }, [isRecording, audioBlob, onRecordingComplete]);
 
   const formatTime = (ms: number) => {
     const seconds = Math.floor(ms / 1000);
