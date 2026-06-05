@@ -31,10 +31,10 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-background text-foreground">
         <Header />
-        <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8">
+        <main className="mx-auto w-full max-w-4xl flex-1 px-6 py-10">
           {children}
         </main>
-        <Toaster position="top-center" theme="dark" />
+        <Toaster position="top-center" />
       </body>
     </html>
   );
