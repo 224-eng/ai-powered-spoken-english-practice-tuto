@@ -61,6 +61,42 @@ export default function HomePage() {
         </p>
       </section>
 
+      {/* Frontier features */}
+      <section className="space-y-4">
+        <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+          前沿功能（开发中）
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <button
+            onClick={() => toast.info("数字人功能开发中，敬请期待")}
+            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
+          >
+            <p className="text-[13px] font-medium text-foreground">数字人对话</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              与虚拟数字人面对面交流
+            </p>
+          </button>
+          <button
+            onClick={() => toast.info("AI 视频功能开发中，敬请期待")}
+            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
+          >
+            <p className="text-[13px] font-medium text-foreground">AI 视频场景</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              沉浸式视频场景对话练习
+            </p>
+          </button>
+          <button
+            onClick={() => toast.info("情感识别功能开发中，敬请期待")}
+            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
+          >
+            <p className="text-[13px] font-medium text-foreground">情感识别</p>
+            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
+              AI 感知你的情绪并调整回复
+            </p>
+          </button>
+        </div>
+      </section>
+
       {/* Scene Grid */}
       <section className="space-y-6">
         <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
@@ -131,42 +167,6 @@ export default function HomePage() {
               练习总结与针对性改进建议
             </p>
           </div>
-        </div>
-      </section>
-
-      {/* Frontier features */}
-      <section className="border-t border-border/60 pt-10">
-        <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground mb-6">
-          前沿功能（开发中）
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <button
-            onClick={() => toast.info("数字人功能开发中，敬请期待")}
-            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
-          >
-            <p className="text-[13px] font-medium text-foreground">数字人对话</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              与虚拟数字人面对面交流
-            </p>
-          </button>
-          <button
-            onClick={() => toast.info("AI 视频功能开发中，敬请期待")}
-            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
-          >
-            <p className="text-[13px] font-medium text-foreground">AI 视频场景</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              沉浸式视频场景对话练习
-            </p>
-          </button>
-          <button
-            onClick={() => toast.info("情感识别功能开发中，敬请期待")}
-            className="rounded-lg border border-border/60 p-4 text-left transition-colors hover:bg-muted/50"
-          >
-            <p className="text-[13px] font-medium text-foreground">情感识别</p>
-            <p className="mt-1 text-[13px] leading-relaxed text-muted-foreground">
-              AI 感知你的情绪并调整回复
-            </p>
-          </button>
         </div>
       </section>
     </div>
