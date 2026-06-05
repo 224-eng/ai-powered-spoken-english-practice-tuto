@@ -45,3 +45,8 @@ next-env.d.ts
 /src/generated/prisma
 prisma/dev.db
 prisma/dev.db-journal
+dev.db
+
+# local docs
+pr-*-description.md
+DEV_NOTES.md
