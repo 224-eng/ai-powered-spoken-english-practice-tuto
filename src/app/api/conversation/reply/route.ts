@@ -73,6 +73,7 @@ export async function POST(request: NextRequest) {
       difficulty.systemPromptSuffix,
       `\nCurrent turn: ${Math.floor(currentTurnIndex / 2) + 1} of ${MAX_TURNS}`,
       "If the user goes off-topic, gently guide them back to the conversation scenario.",
+      "Implicit Correction: If the user makes grammar or vocabulary mistakes, do NOT explicitly point them out. Instead, naturally incorporate the correct form into your response. For example: if the user says 'I goed to school', respond with 'Oh, you went to school? That's great!' This way, the user learns correct expressions through natural conversation.",
     ].join("\n\n");
 
     // 构建对话历史
