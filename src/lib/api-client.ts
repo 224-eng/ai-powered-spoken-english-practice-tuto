@@ -145,3 +145,46 @@ export async function endConversationAPI(
 
   return result.data;
 }
+
+export interface AssessPronunciationParams {
+  sessionId: string;
+  turnIndex: number;
+  userText: string;
+  expectedText: string;
+  provider?: "openai" | "anthropic";
+}
+
+export interface WordScore {
+  word: string;
+  score: number;
+  isCorrect: boolean;
+  issue?: string;
+}
+
+export interface AssessPronunciationResult {
+  overallScore: number;
+  fluency: number;
+  accuracy: number;
+  completeness: number;
+  wordScores: WordScore[];
+  feedback: string;
+  suggestions: string[];
+}
+
+export async function assessPronunciationAPI(
+  params: AssessPronunciationParams
+): Promise<AssessPronunciationResult> {
+  const response = await fetch("/api/assessment/pronunciation", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "发音评分失败");
+  }
+
+  return result.data;
+}
