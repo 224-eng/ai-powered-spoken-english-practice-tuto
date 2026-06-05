@@ -188,3 +188,44 @@ export async function assessPronunciationAPI(
 
   return result.data;
 }
+
+export interface CheckGrammarParams {
+  sessionId: string;
+  turnIndex: number;
+  text: string;
+  provider?: "openai" | "anthropic";
+}
+
+export interface GrammarCorrection {
+  original: string;
+  corrected: string;
+  explanation: string;
+  example: string;
+  severity: "low" | "medium" | "high";
+  type: string;
+}
+
+export interface CheckGrammarResult {
+  hasErrors: boolean;
+  corrections: GrammarCorrection[];
+  overallFeedback: string;
+  correctedText: string;
+}
+
+export async function checkGrammarAPI(
+  params: CheckGrammarParams
+): Promise<CheckGrammarResult> {
+  const response = await fetch("/api/assessment/grammar", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "语法检查失败");
+  }
+
+  return result.data;
+}
