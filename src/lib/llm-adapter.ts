@@ -58,9 +58,6 @@ async function openaiChat(
   maxTokens: number,
   temperature: number
 ): Promise<ChatCompletionResult> {
-  console.log("OpenAI 请求参数:", { model, maxTokens, temperature });
-  console.log("消息数量:", messages.length);
-
   const response = await openai.chat.completions.create({
     model,
     messages,
@@ -68,13 +65,16 @@ async function openaiChat(
     temperature,
   });
 
-  console.log("OpenAI 原始响应:", JSON.stringify(response, null, 2));
-
   const choice = response.choices[0];
-  const content = choice.message.content || "";
 
-  console.log("提取的内容:", content);
-  console.log("内容长度:", content.length);
+  // 优先使用 content，如果为空则尝试 reasoning_content（推理模型）
+  let content = choice.message.content || "";
+  if (!content && (choice.message as any).reasoning_content) {
+    // 推理模型可能把实际内容放在 reasoning_content 中
+    // 但通常 reasoning_content 是思考过程，不是最终答案
+    // 如果 content 为空，说明 tokens 不够，需要增加 max_tokens
+    console.warn("警告: content 为空，reasoning_content 存在，可能需要增加 max_tokens");
+  }
 
   return {
     content,

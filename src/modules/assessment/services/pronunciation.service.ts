@@ -69,7 +69,7 @@ Respond in JSON format:
       { role: "user", content: prompt },
     ],
     provider,
-    maxTokens: 1000,
+    maxTokens: 4000, // 推理模型需要更多 tokens
     temperature: 0.3,
   });
 
