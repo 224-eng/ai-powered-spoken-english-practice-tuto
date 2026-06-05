@@ -170,11 +170,21 @@ export default function PracticePage() {
       {/* Header */}
       <div className="border-b border-border p-4">
         <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-lg font-semibold">练习对话</h1>
-            <p className="text-sm text-muted-foreground">
-              第 {totalTurns} / 10 轮
-            </p>
+          <div className="flex items-center gap-4">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => router.push("/")}
+              className="text-muted-foreground"
+            >
+              ← 返回
+            </Button>
+            <div>
+              <h1 className="text-lg font-semibold">练习对话</h1>
+              <p className="text-sm text-muted-foreground">
+                第 {totalTurns} / 10 轮
+              </p>
+            </div>
           </div>
           <Button variant="outline" onClick={handleEndConversation}>
             结束对话

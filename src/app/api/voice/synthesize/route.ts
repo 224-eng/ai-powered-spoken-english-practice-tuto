@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
 
     const result = await synthesizeSpeech(text, voice);
 
-    return new NextResponse(result.audioBuffer, {
+    return new NextResponse(new Uint8Array(result.audioBuffer), {
       status: 200,
       headers: {
         "Content-Type": result.contentType,
