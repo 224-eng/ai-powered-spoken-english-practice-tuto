@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String   @id @default(cuid())
+  totalPoints Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  sessions    Session[]
+  pointsLogs  PointsLog[]
+
+  // Future fields (reserved)
+  displayName String?
+  preferences String?
+}
+
+model Session {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id])
+  sceneId      String
+  persona      String
+  difficulty   String
+  status       String    @default("active")
+  totalTurns   Int       @default(0)
+  averageScore Float     @default(0)
+  pointsEarned Int       @default(0)
+  duration     Int       @default(0)
+  startedAt    DateTime  @default(now())
+  endedAt      DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  turns        Turn[]
+  report       Report?
+  grammarCorrections GrammarCorrection[]
+
+  // Future fields (reserved)
+  adaptiveDifficulty String?
+}
+
+model Turn {
+  id        String   @id @default(cuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id])
+  turnIndex Int
+  role      String
+  text      String
+  asrRaw    String?
+  score     Float?
+  createdAt DateTime @default(now())
+
+  // Future fields (reserved)
+  audioPath  String?
+  emotionTag String?
+}
+
+model GrammarCorrection {
+  id          String   @id @default(cuid())
+  sessionId   String
+  session     Session  @relation(fields: [sessionId], references: [id])
+  turnIndex   Int
+  original    String
+  corrected   String
+  explanation String
+  example     String
+  severity    String
+  createdAt   DateTime @default(now())
+}
+
+model Report {
+  id           String   @id @default(cuid())
+  sessionId    String   @unique
+  session      Session  @relation(fields: [sessionId], references: [id])
+  content      String
+  averageScore Float
+  totalTurns   Int
+  duration     Int
+  errorSummary String
+  topErrors    String
+  createdAt    DateTime @default(now())
+
+  // Future fields (reserved)
+  pdfPath   String?
+  chartData String?
+}
+
+model PointsLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  sessionId String
+  points    Int
+  reason    String
+  createdAt DateTime @default(now())
+}
