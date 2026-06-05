@@ -1,5 +1,3 @@
-import { openai } from "@/lib/openai";
-
 export interface TranscriptionResult {
   text: string;
   duration?: number;
@@ -8,57 +6,70 @@ export interface TranscriptionResult {
 export async function transcribeAudio(
   audioBlob: Blob
 ): Promise<TranscriptionResult> {
-  try {
-    // 将 Blob 转换为 File 对象（OpenAI API 需要）
-    const audioFile = new File([audioBlob], "audio.webm", {
-      type: audioBlob.type,
-    });
+  const apiKey = process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
+  const baseURL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const model = process.env.WHISPER_MODEL || "whisper-1";
 
-    // 调用 OpenAI Whisper API
-    const transcription = await openai.audio.transcriptions.create({
-      file: audioFile,
-      model: "whisper-1",
-      language: "en", // 指定英语
-      response_format: "json",
-    });
+  console.log("ASR 调试:", {
+    apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
+    baseURL,
+    model,
+    blobSize: audioBlob.size,
+  });
 
-    return {
-      text: transcription.text,
-    };
-  } catch (error) {
-    console.error("语音识别失败:", error);
-    throw new Error(
-      error instanceof Error ? error.message : "语音识别服务异常"
-    );
+  // 将 Blob 转换为 Buffer
+  const arrayBuffer = await audioBlob.arrayBuffer();
+  const buffer = Buffer.from(arrayBuffer);
+
+  // 手动构建 multipart/form-data
+  const boundary = `----FormBoundary${Date.now()}`;
+  const filename = "audio.webm";
+
+  const parts: Buffer[] = [];
+
+  // file 字段
+  parts.push(
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${audioBlob.type || "audio/webm"}\r\n\r\n`
+    )
+  );
+  parts.push(buffer);
+  parts.push(Buffer.from("\r\n"));
+
+  // model 字段
+  parts.push(
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n${model}\r\n`
+    )
+  );
+
+  // language 字段
+  parts.push(
+    Buffer.from(
+      `--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\nen\r\n`
+    )
+  );
+
+  // 结束标记
+  parts.push(Buffer.from(`--${boundary}--\r\n`));
+
+  const body = Buffer.concat(parts);
+
+  const response = await fetch(`${baseURL}/audio/transcriptions`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      "Content-Type": `multipart/form-data; boundary=${boundary}`,
+    },
+    body,
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error(`ASR 错误 (${response.status}):`, errorText);
+    throw new Error(`语音识别失败: ${response.status} ${errorText}`);
   }
-}
 
-export async function transcribeAudioWithTimestamps(
-  audioBlob: Blob
-): Promise<TranscriptionResult & { words?: Array<{ word: string; start: number; end: number }> }> {
-  try {
-    const audioFile = new File([audioBlob], "audio.webm", {
-      type: audioBlob.type,
-    });
-
-    // 使用 verbose_json 格式获取 word-level 时间戳
-    const transcription = await openai.audio.transcriptions.create({
-      file: audioFile,
-      model: "whisper-1",
-      language: "en",
-      response_format: "verbose_json",
-      timestamp_granularities: ["word"],
-    });
-
-    return {
-      text: transcription.text,
-      duration: transcription.duration,
-      words: transcription.words as Array<{ word: string; start: number; end: number }>,
-    };
-  } catch (error) {
-    console.error("语音识别失败:", error);
-    throw new Error(
-      error instanceof Error ? error.message : "语音识别服务异常"
-    );
-  }
+  const result = await response.json();
+  return { text: result.text };
 }
