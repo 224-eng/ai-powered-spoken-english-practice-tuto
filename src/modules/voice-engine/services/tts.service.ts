@@ -7,8 +7,8 @@ export async function synthesizeSpeech(
   text: string,
   voice?: string
 ): Promise<SynthesizeResult> {
-  const apiKey = process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
-  const baseURL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const apiKey = process.env.TTS_API_KEY || process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
+  const baseURL = process.env.TTS_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
   const model = process.env.TTS_MODEL || "FunAudioLLM/CosyVoice2-0.5B";
   const defaultVoice = `${model}:alex`;
   const ttsVoice = voice || process.env.TTS_VOICE || defaultVoice;

@@ -6,9 +6,9 @@ export interface TranscriptionResult {
 export async function transcribeAudio(
   audioBlob: Blob
 ): Promise<TranscriptionResult> {
-  const apiKey = process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
-  const baseURL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
-  const model = process.env.WHISPER_MODEL || "whisper-1";
+  const apiKey = process.env.ASR_API_KEY || process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
+  const baseURL = process.env.ASR_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
+  const model = process.env.ASR_MODEL || process.env.WHISPER_MODEL || "whisper-1";
 
   console.log("ASR 调试:", {
     apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
