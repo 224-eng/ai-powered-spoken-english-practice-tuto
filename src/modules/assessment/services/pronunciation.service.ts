@@ -74,7 +74,19 @@ Respond in JSON format:
   });
 
   try {
-    const result = JSON.parse(response.content);
+    // 清理响应内容，移除 markdown 代码块标记
+    let jsonStr = response.content.trim();
+    if (jsonStr.startsWith("```json")) {
+      jsonStr = jsonStr.slice(7);
+    } else if (jsonStr.startsWith("```")) {
+      jsonStr = jsonStr.slice(3);
+    }
+    if (jsonStr.endsWith("```")) {
+      jsonStr = jsonStr.slice(0, -3);
+    }
+    jsonStr = jsonStr.trim();
+
+    const result = JSON.parse(jsonStr);
     return {
       overallScore: Math.min(100, Math.max(0, result.overallScore || 0)),
       fluency: Math.min(100, Math.max(0, result.fluency || 0)),
@@ -90,7 +102,7 @@ Respond in JSON format:
       suggestions: result.suggestions || [],
     };
   } catch (error) {
-    console.error("解析评分结果失败:", error);
+    console.error("解析评分结果失败:", error, "原始响应:", response.content);
     // 返回默认评分
     return {
       overallScore: 50,
