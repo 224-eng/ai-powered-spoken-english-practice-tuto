@@ -37,3 +37,47 @@ export async function synthesizeSpeechAPI(
 
   return response.blob();
 }
+
+export interface StartConversationParams {
+  sceneId: string;
+  personaId?: string;
+  difficultyId?: string;
+  provider?: "openai" | "anthropic";
+}
+
+export interface StartConversationResult {
+  sessionId: string;
+  openingLine: string;
+  scene: {
+    id: string;
+    name: string;
+    icon: string;
+  };
+  persona: {
+    id: string;
+    name: string;
+    icon: string;
+  };
+  difficulty: {
+    id: string;
+    name: string;
+  };
+}
+
+export async function startConversationAPI(
+  params: StartConversationParams
+): Promise<StartConversationResult> {
+  const response = await fetch("/api/conversation/start", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "创建对话失败");
+  }
+
+  return result.data;
+}

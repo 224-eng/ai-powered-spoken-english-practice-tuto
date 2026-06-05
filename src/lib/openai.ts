@@ -1,10 +1,12 @@
 import OpenAI from "openai";
 
-if (!process.env.OPENAI_API_KEY) {
-  throw new Error("Missing OPENAI_API_KEY environment variable");
+// 优先使用 LLM_API_KEY，其次 OPENAI_API_KEY
+const apiKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
+if (!apiKey) {
+  throw new Error("Missing LLM_API_KEY or OPENAI_API_KEY environment variable");
 }
 
 export const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-  baseURL: process.env.OPENAI_BASE_URL, // 可选：自定义 API endpoint
+  apiKey,
+  baseURL: process.env.LLM_BASE_URL || process.env.OPENAI_BASE_URL, // 可选：自定义 API endpoint
 });
