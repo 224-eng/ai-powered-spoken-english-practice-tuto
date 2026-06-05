@@ -9,11 +9,14 @@ export async function synthesizeSpeech(
 ): Promise<SynthesizeResult> {
   const apiKey = process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
   const baseURL = process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
-  const ttsVoice = voice || process.env.TTS_VOICE || "alloy";
+  const model = process.env.TTS_MODEL || "FunAudioLLM/CosyVoice2-0.5B";
+  const defaultVoice = `${model}:alex`;
+  const ttsVoice = voice || process.env.TTS_VOICE || defaultVoice;
 
   console.log("TTS 调试:", {
     apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
     baseURL,
+    model,
     voice: ttsVoice,
     textLength: text.length,
   });
@@ -25,7 +28,7 @@ export async function synthesizeSpeech(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: process.env.TTS_MODEL || "tts-1",
+      model,
       input: text,
       voice: ttsVoice,
       response_format: "mp3",
