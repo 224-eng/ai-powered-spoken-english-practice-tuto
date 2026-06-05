@@ -73,6 +73,9 @@ Respond in JSON format:
     temperature: 0.3,
   });
 
+  console.log("LLM 原始响应:", response.content);
+  console.log("响应长度:", response.content.length);
+
   try {
     // 清理响应内容，移除 markdown 代码块标记
     let jsonStr = response.content.trim();
