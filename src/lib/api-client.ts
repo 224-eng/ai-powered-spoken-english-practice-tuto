@@ -229,3 +229,27 @@ export async function checkGrammarAPI(
 
   return result.data;
 }
+
+export interface ReportData {
+  sessionId: string;
+  sceneName?: string;
+  content: string;
+  averageScore: number;
+  totalTurns: number;
+  duration: number;
+  errorSummary?: string;
+  topErrors?: string[];
+  createdAt?: string;
+}
+
+export async function getReportAPI(sessionId: string): Promise<ReportData> {
+  const response = await fetch(`/api/report/${sessionId}`);
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取报告失败");
+  }
+
+  return result.data;
+}
