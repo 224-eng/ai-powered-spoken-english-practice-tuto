@@ -2,7 +2,7 @@
 
 import { useRecorder } from "@/hooks/useRecorder";
 import { Button } from "@/components/ui/button";
-import { Mic, Square, Loader2 } from "lucide-react";
+import { Mic, Square } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface RecordButtonProps {
@@ -23,13 +23,13 @@ export function RecordButton({
   const {
     isRecording,
     recordingTime,
-    audioBlob,
     startRecording,
     stopRecording,
     error,
   } = useRecorder({
     maxDuration,
     onMaxDuration,
+    onRecordingComplete,
   });
 
   const formatTime = (ms: number) => {
@@ -38,14 +38,11 @@ export function RecordButton({
     return `${seconds}.${milliseconds}s`;
   };
 
-  const handleClick = async () => {
+  const handleClick = () => {
     if (isRecording) {
       stopRecording();
-      if (audioBlob) {
-        onRecordingComplete(audioBlob);
-      }
     } else {
-      await startRecording();
+      startRecording();
     }
   };
 
