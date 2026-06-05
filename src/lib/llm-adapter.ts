@@ -28,7 +28,7 @@ export interface ChatCompletionResult {
 }
 
 const DEFAULT_MODELS: Record<LLMProvider, string> = {
-  openai: process.env.OPENAI_MODEL || "gpt-4o",
+  openai: process.env.LLM_MODEL || process.env.OPENAI_MODEL || "gpt-4o",
   anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022",
 };
 
