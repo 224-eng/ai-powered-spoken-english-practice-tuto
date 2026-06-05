@@ -66,8 +66,18 @@ async function openaiChat(
   });
 
   const choice = response.choices[0];
+
+  // 优先使用 content，如果为空则尝试 reasoning_content（推理模型）
+  let content = choice.message.content || "";
+  if (!content && (choice.message as any).reasoning_content) {
+    // 推理模型可能把实际内容放在 reasoning_content 中
+    // 但通常 reasoning_content 是思考过程，不是最终答案
+    // 如果 content 为空，说明 tokens 不够，需要增加 max_tokens
+    console.warn("警告: content 为空，reasoning_content 存在，可能需要增加 max_tokens");
+  }
+
   return {
-    content: choice.message.content || "",
+    content,
     provider: "openai",
     model,
     usage: response.usage
