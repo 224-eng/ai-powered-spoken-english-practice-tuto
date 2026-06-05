@@ -3,15 +3,48 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { SceneSelector } from "@/components/conversation/SceneSelector";
+import { PersonaToggle } from "@/components/conversation/PersonaToggle";
+import { DifficultyPicker } from "@/components/conversation/DifficultyPicker";
 import { Scene } from "@/modules/conversation/scenes";
+import { Persona, DifficultyOption } from "@/modules/conversation/personas";
+import { startConversationAPI } from "@/lib/api-client";
+import { Button } from "@/components/ui/button";
 
 export default function HomePage() {
   const [selectedScene, setSelectedScene] = useState<Scene | null>(null);
+  const [selectedPersona, setSelectedPersona] = useState<Persona | null>(null);
+  const [selectedDifficulty, setSelectedDifficulty] = useState<DifficultyOption | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const router = useRouter();
 
   const handleSceneSelect = (scene: Scene) => {
     setSelectedScene(scene);
-    router.push(`/practice/${scene.id}`);
+  };
+
+  const handleStartConversation = async () => {
+    if (!selectedScene) return;
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const result = await startConversationAPI({
+        sceneId: selectedScene.id,
+        personaId: selectedPersona?.id || "friendly",
+        difficultyId: selectedDifficulty?.id || "intermediate",
+      });
+
+      // 将开场白存入 sessionStorage
+      sessionStorage.setItem(`openingLine-${result.sessionId}`, result.openingLine);
+
+      // 跳转到练习页面
+      router.push(`/practice/${result.sessionId}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "创建对话失败");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -37,6 +70,44 @@ export default function HomePage() {
           onSceneSelect={handleSceneSelect}
         />
       </section>
+
+      {/* Persona & Difficulty */}
+      {selectedScene && (
+        <section className="space-y-6">
+          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+            选择人设
+          </h2>
+          <PersonaToggle
+            selectedPersonaId={selectedPersona?.id ?? null}
+            onPersonaSelect={setSelectedPersona}
+          />
+
+          <h2 className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
+            选择难度
+          </h2>
+          <DifficultyPicker
+            selectedDifficulty={selectedDifficulty?.id ?? null}
+            onDifficultySelect={setSelectedDifficulty}
+          />
+
+          <div className="flex justify-center">
+            <Button
+              size="lg"
+              onClick={handleStartConversation}
+              disabled={isLoading}
+            >
+              {isLoading ? "创建中..." : "开始练习"}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {/* Error */}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
+          {error}
+        </div>
+      )}
 
       {/* Feature hint */}
       <section className="border-t border-border/60 pt-10">
