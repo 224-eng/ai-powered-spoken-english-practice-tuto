@@ -81,3 +81,35 @@ export async function startConversationAPI(
 
   return result.data;
 }
+
+export interface ReplyParams {
+  sessionId: string;
+  userMessage: string;
+  provider?: "openai" | "anthropic";
+}
+
+export interface ReplyResult {
+  reply: string;
+  turnIndex: number;
+  totalTurns: number;
+  isMaxTurns: boolean;
+  remainingTurns: number;
+}
+
+export async function replyConversationAPI(
+  params: ReplyParams
+): Promise<ReplyResult> {
+  const response = await fetch("/api/conversation/reply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "对话回复失败");
+  }
+
+  return result.data;
+}
