@@ -113,3 +113,35 @@ export async function replyConversationAPI(
 
   return result.data;
 }
+
+export interface EndConversationParams {
+  sessionId: string;
+}
+
+export interface EndConversationResult {
+  sessionId: string;
+  status: string;
+  totalTurns: number;
+  duration: number;
+  averageScore: number;
+  startedAt: string;
+  endedAt: string;
+}
+
+export async function endConversationAPI(
+  params: EndConversationParams
+): Promise<EndConversationResult> {
+  const response = await fetch("/api/conversation/end", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "结束对话失败");
+  }
+
+  return result.data;
+}
