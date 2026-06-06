@@ -117,7 +117,8 @@ export default function PracticePage() {
       // 1. 语音识别
       const transcription = await transcribeAudioAPI(audioBlob);
       const userText = transcription.text;
-      const turnIndex = messages.length;
+      // turnIndex 应该是当前轮次（totalTurns），因为数据库中的 turnIndex 从 0 开始
+      const turnIndex = totalTurns;
 
       // 2. 添加用户消息（先不包含评分）
       const userMessageId = `user-${Date.now()}`;

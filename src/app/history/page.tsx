@@ -53,7 +53,7 @@ export default function HistoryPage() {
     setError(null);
 
     try {
-      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10`);
+      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10&status=completed`);
       const result = await response.json();
 
       if (result.success) {
