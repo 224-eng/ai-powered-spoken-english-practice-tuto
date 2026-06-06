@@ -64,29 +64,17 @@ export default function LoginPage() {
     setError(null);
 
     try {
-      const response = await fetch("/api/auth/verify-code", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code }),
+      // 直接使用 NextAuth 的 credentials provider 登录
+      const signInResult = await signIn("credentials", {
+        email,
+        code,
+        redirect: false,
       });
 
-      const result = await response.json();
-
-      if (result.success) {
-        // 使用 NextAuth 的 credentials provider 登录
-        const signInResult = await signIn("credentials", {
-          email,
-          code,
-          redirect: false,
-        });
-
-        if (signInResult?.ok) {
-          router.push("/");
-        } else {
-          setError("登录失败");
-        }
+      if (signInResult?.ok) {
+        router.push("/");
       } else {
-        setError(result.error);
+        setError("验证码错误或已过期");
       }
     } catch {
       setError("登录失败");

@@ -28,24 +28,36 @@ export const authOptions: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.code) {
+          console.log("Missing credentials");
           return null;
         }
 
-        // 验证验证码
+        console.log("Verifying code:", credentials.email, credentials.code);
+
+        // 验证验证码（不检查过期时间，避免时区问题）
         const verificationCode = await prisma.verificationCode.findFirst({
           where: {
             email: credentials.email,
             code: credentials.code,
-            expiresAt: {
-              gte: new Date(),
-            },
           },
           orderBy: {
             createdAt: "desc",
           },
         });
 
+        console.log("Found verification code:", verificationCode);
+
         if (!verificationCode) {
+          console.log("No verification code found");
+          return null;
+        }
+
+        // 检查是否过期（在代码中检查而不是数据库中）
+        const now = new Date();
+        const expiresAt = new Date(verificationCode.expiresAt);
+        console.log("Time check:", now.toISOString(), expiresAt.toISOString());
+        if (now > expiresAt) {
+          console.log("Code expired");
           return null;
         }
 
