@@ -8,6 +8,7 @@ async function main() {
     update: {},
     create: {
       id: "default-user",
+      email: "default@placeholder.com",
       totalPoints: 0,
       displayName: "学习者",
     },
