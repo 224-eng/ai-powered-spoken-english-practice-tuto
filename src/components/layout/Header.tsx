@@ -17,6 +17,8 @@ export function Header() {
   const pathname = usePathname();
   const { data: session, status } = useSession();
 
+  const displayName = session?.user?.name || "我的";
+
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-6">
@@ -33,41 +35,40 @@ export function Header() {
           </span>
         </Link>
         <nav className="flex items-center gap-6">
-          {navItems.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "text-[13px] transition-colors duration-150",
-                pathname === item.href
-                  ? "text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {item.label}
-            </Link>
-          ))}
-          {status === "authenticated" && session?.user ? (
-            <div className="flex items-center gap-3">
-              <span className="text-[13px] text-muted-foreground">
-                {session.user.name || session.user.email}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => signOut({ callbackUrl: "/login" })}
-                className="text-[13px] text-muted-foreground hover:text-foreground"
+          {navItems.map((item) => {
+            const label = item.href === "/profile" ? displayName : item.label;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "text-[13px] transition-colors duration-150",
+                  pathname === item.href
+                    ? "text-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground"
+                )}
               >
-                退出
-              </Button>
-            </div>
-          ) : status === "unauthenticated" ? (
+                {label}
+              </Link>
+            );
+          })}
+          {status === "authenticated" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => signOut({ callbackUrl: "/login" })}
+              className="text-[13px] text-muted-foreground hover:text-foreground"
+            >
+              退出
+            </Button>
+          )}
+          {status === "unauthenticated" && (
             <Link href="/login">
               <Button variant="ghost" size="sm" className="text-[13px]">
                 登录
               </Button>
             </Link>
-          ) : null}
+          )}
         </nav>
       </div>
     </header>
