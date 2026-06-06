@@ -18,6 +18,7 @@ model User {
   sessions      Session[]
   pointsLogs    PointsLog[]
   learningPlan  LearningPlan?
+  achievements  UserAchievement[]
 
   // Future fields (reserved)
   preferences String?
@@ -123,4 +124,27 @@ model LearningPlan {
   reminderTime    String?                 // 提醒时间（HH:mm 格式）
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model Achievement {
+  id              String   @id @default(cuid())
+  code            String   @unique           // 成就代码，如 "first_practice"
+  name            String                     // 成就名称
+  description     String                     // 成就描述
+  icon            String                     // 成就图标（emoji）
+  category        String                     // 分类：practice/score/points/streak
+  requirement     Int                        // 达成要求的数值
+  createdAt       DateTime @default(now())
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String     @id @default(cuid())
+  userId        String
+  user          User       @relation(fields: [userId], references: [id])
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id])
+  unlockedAt    DateTime   @default(now())
+
+  @@unique([userId, achievementId])
 }
