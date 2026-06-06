@@ -253,3 +253,66 @@ export async function getReportAPI(sessionId: string): Promise<ReportData> {
 
   return result.data;
 }
+
+export interface ActiveSession {
+  id: string;
+  sceneId: string;
+  sceneName: string;
+  sceneIcon: string;
+  persona: string;
+  difficulty: string;
+  totalTurns: number;
+  startedAt: string;
+  lastMessage: string | null;
+  lastRole: string | null;
+}
+
+export async function getActiveSessionsAPI(): Promise<ActiveSession[]> {
+  const response = await fetch("/api/conversation/active");
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "查询活跃会话失败");
+  }
+
+  return result.data.sessions;
+}
+
+export interface SessionTurn {
+  id: string;
+  turnIndex: number;
+  role: string;
+  text: string;
+  score: number | null;
+  createdAt: string;
+}
+
+export interface SessionDetail {
+  id: string;
+  sceneId: string;
+  sceneName: string;
+  sceneIcon: string;
+  persona: string;
+  personaName: string;
+  difficulty: string;
+  difficultyName: string;
+  status: string;
+  totalTurns: number;
+  startedAt: string;
+  endedAt: string | null;
+}
+
+export async function getSessionDetailAPI(
+  sessionId: string
+): Promise<{ session: SessionDetail; turns: SessionTurn[] }> {
+  const response = await fetch(`/api/conversation/${sessionId}`);
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取会话详情失败");
+  }
+
+  return result.data;
+}
