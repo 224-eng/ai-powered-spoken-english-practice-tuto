@@ -1,17 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ReportCard } from "@/components/report/ReportCard";
+import { Button } from "@/components/ui/button";
 import { getReportAPI } from "@/lib/api-client";
 import type { ReportData } from "@/lib/api-client";
 
 export default function ReportPage() {
   const params = useParams();
+  const router = useRouter();
   const sessionId = params.sessionId as string;
 
   const [report, setReport] = useState<ReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -19,20 +23,41 @@ export default function ReportPage() {
       try {
         const data = await getReportAPI(sessionId);
         setReport(data);
+        setIsGenerating(false);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "加载报告失败");
+        // 如果报告还没生成，自动重试
+        if (retryCount < 15) {
+          setIsGenerating(true);
+          setTimeout(() => {
+            setRetryCount((prev) => prev + 1);
+          }, 2000);
+        } else {
+          setError("报告生成超时");
+          setIsGenerating(false);
+        }
       } finally {
         setIsLoading(false);
       }
     };
 
     fetchReport();
-  }, [sessionId]);
+  }, [sessionId, retryCount]);
 
-  if (isLoading) {
+  if (isLoading || isGenerating) {
     return (
-      <div className="flex justify-center p-8">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
+      <div className="mx-auto max-w-2xl p-8">
+        <div className="flex flex-col items-center justify-center space-y-4">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
+          <div className="text-center">
+            <p className="text-lg font-medium">课后报告生成中</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              AI 正在分析您的练习数据，请稍候...
+            </p>
+          </div>
+          <Button variant="outline" onClick={() => router.push("/history")}>
+            返回历史记录
+          </Button>
+        </div>
       </div>
     );
   }
@@ -40,8 +65,26 @@ export default function ReportPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-2xl p-8">
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
-          {error}
+        <div className="rounded-lg border border-border p-6 text-center">
+          <p className="text-lg font-medium">报告生成中</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            报告仍在后台生成，您可以稍后在历史记录中查看
+          </p>
+          <div className="mt-4 flex justify-center gap-3">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setRetryCount(0);
+                setIsLoading(true);
+                setError(null);
+              }}
+            >
+              刷新重试
+            </Button>
+            <Button onClick={() => router.push("/history")}>
+              返回历史记录
+            </Button>
+          </div>
         </div>
       </div>
     );
