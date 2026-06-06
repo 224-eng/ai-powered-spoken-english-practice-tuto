@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 const navItems = [
   { href: "/", label: "练习" },
   { href: "/history", label: "历史" },
+  { href: "/learning-plan", label: "计划" },
   { href: "/profile", label: "我的" },
 ];
 
