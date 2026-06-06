@@ -122,6 +122,8 @@ export const authOptions: NextAuthOptions = {
 
         if (dbUser) {
           session.user.id = dbUser.id;
+          session.user.name = dbUser.displayName;
+          session.user.image = dbUser.avatarUrl;
         }
       }
 
