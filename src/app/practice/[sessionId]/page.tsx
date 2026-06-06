@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { ChatBubble } from "@/components/conversation/ChatBubble";
 import { RecordButton } from "@/components/ui/record-button";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ interface Message {
 }
 
 export default function PracticePage() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const params = useParams();
   const router = useRouter();
   const sessionId = params.sessionId as string;

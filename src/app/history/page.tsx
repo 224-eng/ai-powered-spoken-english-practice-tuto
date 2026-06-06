@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/hooks/useAuth";
 import { HistoryList } from "@/components/history/HistoryList";
 import { Button } from "@/components/ui/button";
 
@@ -21,6 +23,8 @@ interface HistoryItem {
 }
 
 export default function HistoryPage() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth(true);
+  const router = useRouter();
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -55,8 +59,10 @@ export default function HistoryPage() {
   };
 
   useEffect(() => {
-    fetchHistory(1);
-  }, []);
+    if (isAuthenticated) {
+      fetchHistory(1);
+    }
+  }, [isAuthenticated]);
 
   const handleLoadMore = () => {
     const nextPage = page + 1;
