@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { HistoryList } from "@/components/history/HistoryList";
 import { ActiveSessionCard } from "@/components/history/ActiveSessionCard";
@@ -27,6 +27,9 @@ interface HistoryItem {
 export default function HistoryPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const isReportGenerating = searchParams.get("report") === "generating";
+
   const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -34,6 +37,7 @@ export default function HistoryPage() {
   const [hasMore, setHasMore] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showReportTip, setShowReportTip] = useState(isReportGenerating);
 
   const fetchActiveSessions = async () => {
     try {
@@ -99,6 +103,32 @@ export default function HistoryPage() {
           共 {total} 条记录
         </p>
       </div>
+
+      {/* 报告生成中提示 */}
+      {showReportTip && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+              <div>
+                <p className="text-sm font-medium text-blue-800">课后报告生成中</p>
+                <p className="text-xs text-blue-600">
+                  AI 正在分析您的练习数据，完成后可在此页面点击查看
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => setShowReportTip(false)}
+              className="text-blue-500 hover:text-blue-700"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18" />
+                <line x1="6" y1="6" x2="18" y2="18" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 未完成的对话 */}
       {activeSessions.length > 0 && (
