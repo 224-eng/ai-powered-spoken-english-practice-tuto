@@ -42,7 +42,9 @@ export async function GET(request: NextRequest) {
       data: {
         user: {
           id: user.id,
+          email: user.email,
           displayName: user.displayName || "学习者",
+          avatarUrl: user.avatarUrl,
           totalPoints: user.totalPoints,
           createdAt: user.createdAt,
         },
