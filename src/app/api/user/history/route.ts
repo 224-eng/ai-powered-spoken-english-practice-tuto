@@ -1,14 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
 import { historyService } from "@/modules/user-data";
+import { getCurrentUser } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
   try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "请先登录" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const page = parseInt(searchParams.get("page") || "1");
     const pageSize = parseInt(searchParams.get("pageSize") || "10");
     const status = searchParams.get("status") || undefined;
 
-    const result = await historyService.getHistory("default-user", {
+    const result = await historyService.getHistory(user.id, {
       page,
       pageSize,
       status,
