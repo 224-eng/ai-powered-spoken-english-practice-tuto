@@ -9,6 +9,9 @@ datasource db {
 
 model User {
   id          String   @id @default(cuid())
+  email       String   @unique
+  displayName String?
+  avatarUrl   String?
   totalPoints Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -16,7 +19,6 @@ model User {
   pointsLogs  PointsLog[]
 
   // Future fields (reserved)
-  displayName String?
   preferences String?
 }
 
