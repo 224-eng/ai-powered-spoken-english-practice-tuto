@@ -4,7 +4,9 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { HistoryList } from "@/components/history/HistoryList";
+import { ActiveSessionCard } from "@/components/history/ActiveSessionCard";
 import { Button } from "@/components/ui/button";
+import type { ActiveSession } from "@/lib/api-client";
 
 interface HistoryItem {
   id: string;
@@ -25,6 +27,7 @@ interface HistoryItem {
 export default function HistoryPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const router = useRouter();
+  const [activeSessions, setActiveSessions] = useState<ActiveSession[]>([]);
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -32,12 +35,25 @@ export default function HistoryPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const fetchActiveSessions = async () => {
+    try {
+      const response = await fetch("/api/conversation/active");
+      const result = await response.json();
+
+      if (result.success) {
+        setActiveSessions(result.data.sessions);
+      }
+    } catch (err) {
+      console.error("获取活跃会话失败:", err);
+    }
+  };
+
   const fetchHistory = async (pageNum: number) => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10`);
+      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10&status=completed`);
       const result = await response.json();
 
       if (result.success) {
@@ -60,6 +76,7 @@ export default function HistoryPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
+      fetchActiveSessions();
       fetchHistory(1);
     }
   }, [isAuthenticated]);
@@ -68,6 +85,10 @@ export default function HistoryPage() {
     const nextPage = page + 1;
     setPage(nextPage);
     fetchHistory(nextPage);
+  };
+
+  const handleResumeSession = (sessionId: string) => {
+    router.push(`/practice/${sessionId}`);
   };
 
   return (
@@ -79,13 +100,33 @@ export default function HistoryPage() {
         </p>
       </div>
 
+      {/* 未完成的对话 */}
+      {activeSessions.length > 0 && (
+        <div className="space-y-3">
+          <h2 className="text-lg font-medium">未完成的对话</h2>
+          <div className="space-y-3">
+            {activeSessions.map((session) => (
+              <ActiveSessionCard
+                key={session.id}
+                session={session}
+                onResume={handleResumeSession}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-600">
           {error}
         </div>
       )}
 
-      <HistoryList items={items} />
+      {/* 已完成的历史记录 */}
+      <div className="space-y-3">
+        <h2 className="text-lg font-medium">已完成的练习</h2>
+        <HistoryList items={items} />
+      </div>
 
       {hasMore && (
         <div className="flex justify-center">
