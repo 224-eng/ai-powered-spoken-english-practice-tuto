@@ -207,7 +207,8 @@ export default function PracticePage() {
   const handleEndConversation = async () => {
     try {
       await endConversationAPI({ sessionId });
-      router.push(`/report/${sessionId}`);
+      // 跳转到历史页面，报告在后台异步生成
+      router.push("/history?report=generating");
     } catch (err) {
       setError(err instanceof Error ? err.message : "结束对话失败");
     }
