@@ -420,3 +420,40 @@ export async function updateProfileAPI(
 
   return result.data;
 }
+
+export interface LeaderboardUser {
+  rank: number;
+  id: string;
+  displayName: string;
+  avatarUrl: string | null;
+  totalPoints: number;
+  completedSessions: number;
+  averageScore: number;
+  isCurrentUser: boolean;
+}
+
+export interface LeaderboardData {
+  leaderboard: LeaderboardUser[];
+  total: number;
+  page: number;
+  pageSize: number;
+  hasMore: boolean;
+  currentUserRank: number | null;
+}
+
+export async function getLeaderboardAPI(
+  page = 1,
+  pageSize = 20
+): Promise<LeaderboardData> {
+  const response = await fetch(
+    `/api/leaderboard?page=${page}&pageSize=${pageSize}`
+  );
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取排行榜失败");
+  }
+
+  return result.data;
+}
