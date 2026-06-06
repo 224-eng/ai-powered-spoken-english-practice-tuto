@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { reportGenerator } from "@/modules/report";
 import { achievementService } from "@/modules/achievement";
+import { pointsService } from "@/modules/user-data/services/points.service";
 
 interface EndConversationRequest {
   sessionId: string;
@@ -64,6 +65,19 @@ export async function POST(request: NextRequest) {
       },
     });
 
+    // 计算并奖励积分
+    let pointsResult = null;
+    try {
+      pointsResult = await pointsService.calculateAndAwardPoints(
+        session.userId,
+        sessionId,
+        averageScore,
+        session.totalTurns
+      );
+    } catch (err) {
+      console.error("积分计算失败:", err);
+    }
+
     // 自动生成报告（异步，不阻塞响应）
     reportGenerator.generateReport(sessionId).catch((err) => {
       console.error("自动生成报告失败:", err);
@@ -86,6 +100,13 @@ export async function POST(request: NextRequest) {
         averageScore: updatedSession.averageScore,
         startedAt: updatedSession.startedAt,
         endedAt: updatedSession.endedAt,
+        points: pointsResult
+          ? {
+              earned: pointsResult.pointsEarned,
+              reason: pointsResult.reason,
+              total: pointsResult.totalPoints,
+            }
+          : null,
       },
     });
   } catch (error) {
