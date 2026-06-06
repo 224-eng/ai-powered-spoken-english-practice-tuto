@@ -16,6 +16,7 @@ import {
   endConversationAPI,
   assessPronunciationAPI,
   checkGrammarAPI,
+  getSessionDetailAPI,
 } from "@/lib/api-client";
 import type { AssessPronunciationResult, CheckGrammarResult } from "@/lib/api-client";
 
@@ -52,20 +53,61 @@ export default function PracticePage() {
     scrollToBottom();
   }, [messages]);
 
-  // 从 sessionStorage 加载开场白
+  // 加载会话历史（支持恢复对话）
   useEffect(() => {
-    const openingLine = sessionStorage.getItem(`openingLine-${sessionId}`);
-    if (openingLine) {
-      setMessages([
-        {
-          id: "opening",
-          role: "assistant",
-          content: openingLine,
-          timestamp: new Date().toLocaleTimeString(),
-        },
-      ]);
-    }
-  }, [sessionId]);
+    if (!isAuthenticated) return;
+
+    const loadSessionHistory = async () => {
+      try {
+        const data = await getSessionDetailAPI(sessionId);
+        const { session, turns } = data;
+
+        // 更新轮次信息
+        setTotalTurns(session.totalTurns);
+        setIsMaxTurns(session.totalTurns >= 10);
+
+        // 如果有历史对话记录，加载到消息列表
+        if (turns.length > 0) {
+          const historicalMessages: Message[] = turns.map((turn) => ({
+            id: turn.id,
+            role: turn.role as "user" | "assistant",
+            content: turn.text,
+            timestamp: new Date(turn.createdAt).toLocaleTimeString(),
+          }));
+          setMessages(historicalMessages);
+        } else {
+          // 新对话，从 sessionStorage 加载开场白
+          const openingLine = sessionStorage.getItem(`openingLine-${sessionId}`);
+          if (openingLine) {
+            setMessages([
+              {
+                id: "opening",
+                role: "assistant",
+                content: openingLine,
+                timestamp: new Date().toLocaleTimeString(),
+              },
+            ]);
+          }
+        }
+      } catch (err) {
+        console.error("加载会话历史失败:", err);
+        // 回退到 sessionStorage 方式
+        const openingLine = sessionStorage.getItem(`openingLine-${sessionId}`);
+        if (openingLine) {
+          setMessages([
+            {
+              id: "opening",
+              role: "assistant",
+              content: openingLine,
+              timestamp: new Date().toLocaleTimeString(),
+            },
+          ]);
+        }
+      }
+    };
+
+    loadSessionHistory();
+  }, [sessionId, isAuthenticated]);
 
   const handleRecordingComplete = async (audioBlob: Blob) => {
     setIsLoading(true);
