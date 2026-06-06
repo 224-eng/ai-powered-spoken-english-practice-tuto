@@ -316,3 +316,75 @@ export async function getSessionDetailAPI(
 
   return result.data;
 }
+
+export interface LearningPlan {
+  id: string;
+  userId: string;
+  weeklyGoal: number;
+  dailyMinutes: number;
+  reminderEnabled: boolean;
+  reminderTime: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export async function getLearningPlanAPI(): Promise<LearningPlan> {
+  const response = await fetch("/api/learning-plan");
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取学习计划失败");
+  }
+
+  return result.data;
+}
+
+export interface UpdateLearningPlanParams {
+  weeklyGoal?: number;
+  dailyMinutes?: number;
+  reminderEnabled?: boolean;
+  reminderTime?: string;
+}
+
+export async function updateLearningPlanAPI(
+  params: UpdateLearningPlanParams
+): Promise<LearningPlan> {
+  const response = await fetch("/api/learning-plan", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "更新学习计划失败");
+  }
+
+  return result.data;
+}
+
+export interface LearningProgress {
+  weeklyGoal: number;
+  dailyMinutesGoal: number;
+  weeklySessions: number;
+  todayMinutes: number;
+  dailyStats: {
+    date: string;
+    count: number;
+    isToday: boolean;
+  }[];
+}
+
+export async function getLearningProgressAPI(): Promise<LearningProgress> {
+  const response = await fetch("/api/learning-plan/progress");
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取学习进度失败");
+  }
+
+  return result.data;
+}
