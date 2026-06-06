@@ -117,8 +117,6 @@ export default function PracticePage() {
       // 1. 语音识别
       const transcription = await transcribeAudioAPI(audioBlob);
       const userText = transcription.text;
-      // turnIndex 应该是当前轮次（totalTurns），因为数据库中的 turnIndex 从 0 开始
-      const turnIndex = totalTurns;
 
       // 2. 添加用户消息（先不包含评分）
       const userMessageId = `user-${Date.now()}`;
@@ -130,11 +128,20 @@ export default function PracticePage() {
       };
       setMessages((prev) => [...prev, userMessage]);
 
-      // 3. 并行调用发音评分、语法纠错和对话回复
-      const [pronunciationResult, grammarResult, replyResult] = await Promise.all([
+      // 3. 先调用对话回复 API（创建用户消息并获取 AI 回复）
+      const replyResult = await replyConversationAPI({
+        sessionId,
+        userMessage: userText,
+      });
+
+      // 使用 reply API 返回的 turnIndex（数据库中的实际索引）
+      const userTurnIndex = replyResult.turnIndex - 1;
+
+      // 4. 并行调用发音评分和语法纠错
+      const [pronunciationResult, grammarResult] = await Promise.all([
         assessPronunciationAPI({
           sessionId,
-          turnIndex,
+          turnIndex: userTurnIndex,
           userText,
           expectedText: messages[messages.length - 1]?.content || "",
         }).catch((err) => {
@@ -143,15 +150,11 @@ export default function PracticePage() {
         }),
         checkGrammarAPI({
           sessionId,
-          turnIndex,
+          turnIndex: userTurnIndex,
           text: userText,
         }).catch((err) => {
           console.error("语法检查失败:", err);
           return null;
-        }),
-        replyConversationAPI({
-          sessionId,
-          userMessage: userText,
         }),
       ]);
 
