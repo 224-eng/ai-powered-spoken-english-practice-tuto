@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PointsBadge, PointsResult } from "@/components/user/PointsBadge";
 import { ProfileEditForm } from "@/components/profile/ProfileEditForm";
+import { ExportButtons } from "@/components/export/ExportButtons";
 import { Button } from "@/components/ui/button";
 
 interface UserProfile {
@@ -182,6 +183,14 @@ export default function ProfilePage() {
           </div>
         </div>
       )}
+
+      {/* 数据导出 */}
+      <div className="space-y-4">
+        <h2 className="text-lg font-semibold">数据导出</h2>
+        <div className="rounded-xl border border-border p-6">
+          <ExportButtons />
+        </div>
+      </div>
     </div>
   );
 }

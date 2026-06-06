@@ -492,3 +492,39 @@ export async function seedAchievementsAPI(): Promise<void> {
     throw new Error(result.error || "初始化成就数据失败");
   }
 }
+
+export async function exportCSV(): Promise<void> {
+  const response = await fetch("/api/export/csv");
+
+  if (!response.ok) {
+    throw new Error("导出 CSV 失败");
+  }
+
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `speakeasy-practice-${new Date().toISOString().split("T")[0]}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+}
+
+export async function exportReport(): Promise<void> {
+  const response = await fetch("/api/export/pdf");
+
+  if (!response.ok) {
+    throw new Error("导出报告失败");
+  }
+
+  const blob = await response.blob();
+  const url = window.URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `speakeasy-report-${new Date().toISOString().split("T")[0]}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.URL.revokeObjectURL(url);
+}
