@@ -1,22 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { pointsService } from "@/modules/user-data";
+import { getCurrentUser } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
   try {
-    const userId = "default-user";
-
-    // 获取用户信息
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-    });
-
+    const user = await getCurrentUser();
     if (!user) {
       return NextResponse.json(
-        { success: false, error: "用户不存在" },
-        { status: 404 }
+        { success: false, error: "请先登录" },
+        { status: 401 }
       );
     }
+
+    const userId = user.id;
 
     // 获取积分历史
     const pointsHistory = await pointsService.getPointsHistory(userId, { limit: 10 });

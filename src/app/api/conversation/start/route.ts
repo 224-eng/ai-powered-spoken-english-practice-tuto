@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { chatCompletion } from "@/lib/llm-adapter";
 import { getSceneById } from "@/modules/conversation/scenes";
 import { getPersonaById, getDifficultyById } from "@/modules/conversation/personas";
+import { getCurrentUser } from "@/lib/session";
 
 interface StartConversationRequest {
   sceneId: string;
@@ -13,6 +14,15 @@ interface StartConversationRequest {
 
 export async function POST(request: NextRequest) {
   try {
+    // 获取当前登录用户
+    const user = await getCurrentUser();
+    if (!user) {
+      return NextResponse.json(
+        { success: false, error: "请先登录" },
+        { status: 401 }
+      );
+    }
+
     const body: StartConversationRequest = await request.json();
     const { sceneId, personaId = "friendly", difficultyId = "intermediate", provider } = body;
 
@@ -46,7 +56,7 @@ export async function POST(request: NextRequest) {
     // 创建会话记录
     const session = await prisma.session.create({
       data: {
-        userId: "default-user",
+        userId: user.id,
         sceneId,
         persona: personaId,
         difficulty: difficultyId,
