@@ -11,6 +11,7 @@ const navItems = [
   { href: "/history", label: "历史" },
   { href: "/learning-plan", label: "计划" },
   { href: "/leaderboard", label: "排行" },
+  { href: "/achievement", label: "成就" },
   { href: "/profile", label: "我的" },
 ];
 

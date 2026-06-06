@@ -457,3 +457,38 @@ export async function getLeaderboardAPI(
 
   return result.data;
 }
+
+export interface Achievement {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  icon: string;
+  category: string;
+  requirement: number;
+  unlocked: boolean;
+}
+
+export async function getAchievementsAPI(): Promise<Achievement[]> {
+  const response = await fetch("/api/achievement");
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "获取成就列表失败");
+  }
+
+  return result.data;
+}
+
+export async function seedAchievementsAPI(): Promise<void> {
+  const response = await fetch("/api/achievement/seed", {
+    method: "POST",
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "初始化成就数据失败");
+  }
+}
