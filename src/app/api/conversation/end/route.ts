@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { reportGenerator } from "@/modules/report";
+import { achievementService } from "@/modules/achievement";
 
 interface EndConversationRequest {
   sessionId: string;
@@ -67,6 +68,13 @@ export async function POST(request: NextRequest) {
     reportGenerator.generateReport(sessionId).catch((err) => {
       console.error("自动生成报告失败:", err);
     });
+
+    // 检查并解锁成就（异步，不阻塞响应）
+    achievementService
+      .checkAndUnlockAchievements(session.userId, sessionId)
+      .catch((err) => {
+        console.error("检查成就失败:", err);
+      });
 
     return NextResponse.json({
       success: true,
