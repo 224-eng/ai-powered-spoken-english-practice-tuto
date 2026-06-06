@@ -3,11 +3,15 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { PointsBadge, PointsResult } from "@/components/user/PointsBadge";
+import { ProfileEditForm } from "@/components/profile/ProfileEditForm";
+import { Button } from "@/components/ui/button";
 
 interface UserProfile {
   user: {
     id: string;
+    email: string;
     displayName: string;
+    avatarUrl: string | null;
     totalPoints: number;
     createdAt: string;
   };
@@ -30,6 +34,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isEditing, setIsEditing] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -53,6 +58,20 @@ export default function ProfilePage() {
 
     fetchProfile();
   }, [isAuthenticated]);
+
+  const handleProfileUpdated = (data: { displayName: string; avatarUrl: string | null }) => {
+    if (profile) {
+      setProfile({
+        ...profile,
+        user: {
+          ...profile.user,
+          displayName: data.displayName,
+          avatarUrl: data.avatarUrl,
+        },
+      });
+    }
+    setIsEditing(false);
+  };
 
   if (isLoading) {
     return (
@@ -82,17 +101,46 @@ export default function ProfilePage() {
       </div>
 
       {/* 用户信息 */}
-      <div className="rounded-xl border border-border p-6">
-        <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-xl">
-            👤
-          </div>
-          <div className="flex-1">
-            <p className="text-lg font-medium">{profile.user.displayName}</p>
-            <PointsBadge points={profile.user.totalPoints} size="sm" />
+      {isEditing ? (
+        <ProfileEditForm
+          currentDisplayName={profile.user.displayName}
+          currentAvatarUrl={profile.user.avatarUrl}
+          onUpdated={handleProfileUpdated}
+          onCancel={() => setIsEditing(false)}
+        />
+      ) : (
+        <div className="rounded-xl border border-border p-6">
+          <div className="flex items-center gap-4">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-xl overflow-hidden">
+              {profile.user.avatarUrl ? (
+                <img
+                  src={profile.user.avatarUrl}
+                  alt="头像"
+                  className="h-full w-full object-cover"
+                  onError={(e) => {
+                    (e.target as HTMLImageElement).style.display = "none";
+                  }}
+                />
+              ) : (
+                <span className="text-2xl text-muted-foreground">
+                  {profile.user.displayName.charAt(0).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex-1">
+              <p className="text-lg font-medium">{profile.user.displayName}</p>
+              <PointsBadge points={profile.user.totalPoints} size="sm" />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsEditing(true)}
+            >
+              编辑资料
+            </Button>
           </div>
         </div>
-      </div>
+      )}
 
       {/* 统计数据 */}
       <div className="grid gap-4 sm:grid-cols-3">

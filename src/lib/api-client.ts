@@ -388,3 +388,35 @@ export async function getLearningProgressAPI(): Promise<LearningProgress> {
 
   return result.data;
 }
+
+export interface UserProfile {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  totalPoints: number;
+  createdAt: string;
+}
+
+export interface UpdateProfileParams {
+  displayName?: string;
+  avatarUrl?: string;
+}
+
+export async function updateProfileAPI(
+  params: UpdateProfileParams
+): Promise<UserProfile> {
+  const response = await fetch("/api/user/update-profile", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "更新个人资料失败");
+  }
+
+  return result.data;
+}
