@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { href: "/", label: "练习" },
@@ -12,6 +14,7 @@ const navItems = [
 
 export function Header() {
   const pathname = usePathname();
+  const { data: session, status } = useSession();
 
   return (
     <header className="sticky top-0 z-50 border-b border-border/60 bg-background/90 backdrop-blur-md">
@@ -43,6 +46,27 @@ export function Header() {
               {item.label}
             </Link>
           ))}
+          {status === "authenticated" && session?.user ? (
+            <div className="flex items-center gap-3">
+              <span className="text-[13px] text-muted-foreground">
+                {session.user.name || session.user.email}
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => signOut({ callbackUrl: "/login" })}
+                className="text-[13px] text-muted-foreground hover:text-foreground"
+              >
+                退出
+              </Button>
+            </div>
+          ) : status === "unauthenticated" ? (
+            <Link href="/login">
+              <Button variant="ghost" size="sm" className="text-[13px]">
+                登录
+              </Button>
+            </Link>
+          ) : null}
         </nav>
       </div>
     </header>

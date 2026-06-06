@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useAuth } from "@/hooks/useAuth";
 import { PointsBadge, PointsResult } from "@/components/user/PointsBadge";
 
 interface UserProfile {
@@ -25,11 +26,14 @@ interface UserProfile {
 }
 
 export default function ProfilePage() {
+  const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
+
     const fetchProfile = async () => {
       try {
         const response = await fetch("/api/user/profile");
@@ -48,7 +52,7 @@ export default function ProfilePage() {
     };
 
     fetchProfile();
-  }, []);
+  }, [isAuthenticated]);
 
   if (isLoading) {
     return (
