@@ -1,5 +1,8 @@
-import { openai } from "./openai";
-import { anthropic } from "./anthropic";
+import OpenAI from "openai";
+import Anthropic from "@anthropic-ai/sdk";
+import { openai, createOpenAIClient } from "./openai";
+import { anthropic, createAnthropicClient } from "./anthropic";
+import { getLLMConfig } from "./settings";
 
 export type LLMProvider = "openai" | "anthropic";
 
@@ -32,38 +35,58 @@ export interface StreamChunk {
   done: boolean;
 }
 
-const DEFAULT_MODELS: Record<LLMProvider, string> = {
-  openai: process.env.LLM_MODEL || process.env.OPENAI_MODEL || "gpt-4o",
-  anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022",
-};
+// 获取 OpenAI 客户端（优先数据库配置，回退环境变量单例）
+async function getOpenAIClient(): Promise<OpenAI> {
+  const config = await getLLMConfig();
+  if (config.provider === "openai" && config.apiKey) {
+    return createOpenAIClient(config.apiKey, config.baseURL);
+  }
+  if (openai) return openai;
+  throw new Error("未配置 OpenAI API Key");
+}
+
+// 获取 Anthropic 客户端
+async function getAnthropicClient(): Promise<Anthropic> {
+  const config = await getLLMConfig();
+  if (config.provider === "anthropic" && config.apiKey) {
+    return createAnthropicClient(config.apiKey, config.baseURL);
+  }
+  if (anthropic) return anthropic;
+  throw new Error("未配置 Anthropic API Key");
+}
 
 export async function chatCompletion(
   options: ChatCompletionOptions
 ): Promise<ChatCompletionResult> {
   const {
     messages,
-    provider = "openai",
+    provider,
     model,
     maxTokens = 1024,
     temperature = 0.7,
   } = options;
 
-  const selectedModel = model || DEFAULT_MODELS[provider];
+  const config = await getLLMConfig();
+  const selectedProvider = provider || config.provider;
+  const selectedModel = model || config.model;
 
-  if (provider === "openai") {
-    return await openaiChat(messages, selectedModel, maxTokens, temperature);
+  if (selectedProvider === "openai") {
+    const client = await getOpenAIClient();
+    return await openaiChat(client, messages, selectedModel, maxTokens, temperature);
   } else {
-    return await anthropicChat(messages, selectedModel, maxTokens, temperature);
+    const client = await getAnthropicClient();
+    return await anthropicChat(client, messages, selectedModel, maxTokens, temperature);
   }
 }
 
 async function openaiChat(
+  client: OpenAI,
   messages: ChatMessage[],
   model: string,
   maxTokens: number,
   temperature: number
 ): Promise<ChatCompletionResult> {
-  const response = await openai.chat.completions.create({
+  const response = await client.chat.completions.create({
     model,
     messages,
     max_tokens: maxTokens,
@@ -71,13 +94,8 @@ async function openaiChat(
   });
 
   const choice = response.choices[0];
-
-  // 优先使用 content，如果为空则尝试 reasoning_content（推理模型）
   let content = choice.message.content || "";
   if (!content && (choice.message as any).reasoning_content) {
-    // 推理模型可能把实际内容放在 reasoning_content 中
-    // 但通常 reasoning_content 是思考过程，不是最终答案
-    // 如果 content 为空，说明 tokens 不够，需要增加 max_tokens
     console.warn("警告: content 为空，reasoning_content 存在，可能需要增加 max_tokens");
   }
 
@@ -96,16 +114,16 @@ async function openaiChat(
 }
 
 async function anthropicChat(
+  client: Anthropic,
   messages: ChatMessage[],
   model: string,
   maxTokens: number,
   temperature: number
 ): Promise<ChatCompletionResult> {
-  // Anthropic requires system message to be separate
   const systemMessage = messages.find((m) => m.role === "system");
   const nonSystemMessages = messages.filter((m) => m.role !== "system");
 
-  const response = await anthropic.messages.create({
+  const response = await client.messages.create({
     model,
     max_tokens: maxTokens,
     temperature,
@@ -137,28 +155,33 @@ export async function* chatCompletionStream(
 ): AsyncGenerator<StreamChunk> {
   const {
     messages,
-    provider = "openai",
+    provider,
     model,
     maxTokens = 1024,
     temperature = 0.7,
   } = options;
 
-  const selectedModel = model || DEFAULT_MODELS[provider];
+  const config = await getLLMConfig();
+  const selectedProvider = provider || config.provider;
+  const selectedModel = model || config.model;
 
-  if (provider === "openai") {
-    yield* openaiChatStream(messages, selectedModel, maxTokens, temperature);
+  if (selectedProvider === "openai") {
+    const client = await getOpenAIClient();
+    yield* openaiChatStream(client, messages, selectedModel, maxTokens, temperature);
   } else {
-    yield* anthropicChatStream(messages, selectedModel, maxTokens, temperature);
+    const client = await getAnthropicClient();
+    yield* anthropicChatStream(client, messages, selectedModel, maxTokens, temperature);
   }
 }
 
 async function* openaiChatStream(
+  client: OpenAI,
   messages: ChatMessage[],
   model: string,
   maxTokens: number,
   temperature: number
 ): AsyncGenerator<StreamChunk> {
-  const stream = await openai.chat.completions.create({
+  const stream = await client.chat.completions.create({
     model,
     messages,
     max_tokens: maxTokens,
@@ -174,6 +197,7 @@ async function* openaiChatStream(
 }
 
 async function* anthropicChatStream(
+  client: Anthropic,
   messages: ChatMessage[],
   model: string,
   maxTokens: number,
@@ -182,7 +206,7 @@ async function* anthropicChatStream(
   const systemMessage = messages.find((m) => m.role === "system");
   const nonSystemMessages = messages.filter((m) => m.role !== "system");
 
-  const stream = await anthropic.messages.stream({
+  const stream = await client.messages.stream({
     model,
     max_tokens: maxTokens,
     temperature,
