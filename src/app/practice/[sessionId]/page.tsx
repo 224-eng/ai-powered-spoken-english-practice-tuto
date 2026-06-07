@@ -238,6 +238,15 @@ export default function PracticePage() {
           } else if (event.type === "done") {
             setTotalTurns(event.totalTurns || 0);
             setIsMaxTurns(event.isMaxTurns || false);
+            // 用清理后的文本替换流式内容（去除表情和符号）
+            if (event.cleanedText) {
+              const cleaned = event.cleanedText;
+              setMessages((prev) =>
+                prev.map((msg) =>
+                  msg.id === aiMessageId ? { ...msg, content: cleaned } : msg
+                )
+              );
+            }
           }
         }
       );

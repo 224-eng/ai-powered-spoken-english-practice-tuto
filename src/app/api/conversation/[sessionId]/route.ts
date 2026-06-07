@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 import { getPersonaById, getDifficultyById } from "@/modules/conversation/personas";
 
 export async function GET(
@@ -48,7 +48,7 @@ export async function GET(
     }
 
     // 获取场景、人设、难度配置
-    const scene = getSceneById(session.sceneId);
+    const { name: sceneName, icon: sceneIcon } = getSceneInfo(session.sceneId);
     const persona = getPersonaById(session.persona);
     const difficulty = getDifficultyById(session.difficulty);
 
@@ -82,8 +82,8 @@ export async function GET(
         session: {
           id: session.id,
           sceneId: session.sceneId,
-          sceneName: scene?.name || session.sceneId,
-          sceneIcon: scene?.icon || "💬",
+          sceneName,
+          sceneIcon,
           persona: session.persona,
           personaName: persona?.name || session.persona,
           difficulty: session.difficulty,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 
 export async function GET() {
   try {
@@ -30,14 +30,14 @@ export async function GET() {
 
     // 格式化返回数据
     const sessions = activeSessions.map((session) => {
-      const scene = getSceneById(session.sceneId);
+      const scene = getSceneInfo(session.sceneId);
       const lastTurn = session.turns[0];
 
       return {
         id: session.id,
         sceneId: session.sceneId,
-        sceneName: scene?.name || session.sceneId,
-        sceneIcon: scene?.icon || "💬",
+        sceneName: scene.name,
+        sceneIcon: scene.icon,
         persona: session.persona,
         difficulty: session.difficulty,
         totalTurns: session.totalTurns,
