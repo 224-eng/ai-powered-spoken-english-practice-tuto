@@ -205,17 +205,19 @@ export default function PracticePage() {
       setIsMaxTurns(replyResult.isMaxTurns);
 
       // 7. 生成 AI 语音
-      try {
-        const audioBlob = await synthesizeSpeechAPI(replyResult.reply);
-        const audioUrl = URL.createObjectURL(audioBlob);
-        setCurrentAudioUrl(audioUrl);
-        setMessages((prev) =>
-          prev.map((msg) =>
-            msg.id === aiMessage.id ? { ...msg, audioUrl } : msg
-          )
-        );
-      } catch (ttsError) {
-        console.error("TTS 失败:", ttsError);
+      if (replyResult.reply && replyResult.reply.trim()) {
+        try {
+          const audioBlob = await synthesizeSpeechAPI(replyResult.reply);
+          const audioUrl = URL.createObjectURL(audioBlob);
+          setCurrentAudioUrl(audioUrl);
+          setMessages((prev) =>
+            prev.map((msg) =>
+              msg.id === aiMessage.id ? { ...msg, audioUrl } : msg
+            )
+          );
+        } catch (ttsError) {
+          console.error("TTS 失败:", ttsError);
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "处理失败");
