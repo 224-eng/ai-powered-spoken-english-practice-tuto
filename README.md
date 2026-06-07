@@ -4,22 +4,35 @@
 
 ## 功能特性
 
+### 核心功能
 - **场景对话**：提供面试、点餐、会议、酒店、购物等真实场景
-- **语音识别**：基于 Whisper 的高精度语音转文字
+- **语音识别**：基于 Whisper / mimo 的高精度语音转文字
 - **发音评测**：逐词打分，精准定位发音问题
 - **语法纠错**：智能识别语法错误并提供正确表达
 - **AI 隐性纠错**：AI 在对话中自然复述正确表达，潜移默化学习
 - **课后报告**：练习结束自动生成个性化学习报告
 - **积分系统**：练习积分累计，激励持续学习
+
+### 用户系统
+- **用户登录**：支持 GitHub OAuth 和邮箱验证码登录
+- **个人资料**：自定义头像和显示名称
+- **对话恢复**：支持继续未完成的对话
+
+### 学习管理
+- **学习计划**：设置每周目标和每日练习时长
 - **历史记录**：查看过往练习记录和报告
+- **排行榜**：用户积分排名
+- **成就系统**：解锁成就徽章
+- **数据导出**：导出练习数据为 CSV / TXT 报告
 
 ## 技术栈
 
 - **框架**：Next.js 16 (App Router) + TypeScript
 - **UI**：Tailwind CSS + shadcn/ui
 - **数据库**：SQLite + Prisma ORM
-- **ASR**：OpenAI Whisper API（兼容 SiliconFlow）
-- **TTS**：CosyVoice2（SiliconFlow）
+- **认证**：NextAuth.js（GitHub OAuth + 邮箱登录）
+- **ASR**：OpenAI Whisper / mimo-v2.5-asr（可切换）
+- **TTS**：CosyVoice2 / mimo-v2.5-tts（可切换）
 - **LLM**：支持 OpenAI 和 Anthropic 协议的任意模型
 
 ## 安装步骤
@@ -72,6 +85,24 @@ npm run dev
 DATABASE_URL="file:./dev.db"
 ```
 
+### NextAuth 认证配置
+
+```bash
+# GitHub OAuth
+GITHUB_CLIENT_ID="your-github-client-id"
+GITHUB_CLIENT_SECRET="your-github-client-secret"
+
+# NextAuth
+NEXTAUTH_SECRET="your-nextauth-secret"
+NEXTAUTH_URL="http://localhost:3000"
+
+# SMTP 邮箱（邮箱验证码登录）
+SMTP_HOST="smtp.qq.com"
+SMTP_PORT="465"
+SMTP_USER="your-email@qq.com"
+SMTP_PASS="your-smtp-password"
+```
+
 ### LLM 配置（对话生成）
 
 ```bash
@@ -83,34 +114,43 @@ LLM_MODEL="gpt-4o"
 # OpenAI 配置（作为备选）
 OPENAI_API_KEY="your-openai-api-key"
 OPENAI_BASE_URL="https://api.openai.com/v1"
-OPENAI_MODEL="gpt-4o"
 
 # Anthropic 配置（可选）
 ANTHROPIC_API_KEY="your-anthropic-api-key"
-ANTHROPIC_BASE_URL="https://api.anthropic.com"
-ANTHROPIC_MODEL="claude-3-5-sonnet-20241022"
 ```
 
 ### ASR 语音识别配置
 
 ```bash
-# ASR 服务配置（优先级高于 OpenAI 配置）
+# 提供商选择：openai（默认）或 mimo
+ASR_PROVIDER="openai"
+
+# ASR 服务配置
 ASR_API_KEY="your-asr-api-key"
 ASR_BASE_URL="https://api.siliconflow.cn/v1"
-ASR_MODEL="whisper-1"
+ASR_MODEL="FunAudioLLM/SenseVoiceSmall"
 
-# SiliconFlow 配置（作为备选）
-SILICONFLOW_API_KEY="your-siliconflow-api-key"
+# mimo 配置示例
+# ASR_PROVIDER="mimo"
+# ASR_BASE_URL="https://token-plan-cn.xiaomimimo.com/v1"
+# ASR_MODEL="mimo-v2.5-asr"
 ```
 
 ### TTS 语音合成配置
 
 ```bash
+# 提供商选择：openai（默认）或 mimo
+TTS_PROVIDER="openai"
+
 # TTS 服务配置
 TTS_API_KEY="your-tts-api-key"
 TTS_BASE_URL="https://api.siliconflow.cn/v1"
 TTS_MODEL="FunAudioLLM/CosyVoice2-0.5B"
 TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
+
+# mimo 配置示例
+# TTS_PROVIDER="mimo"
+# TTS_VOICE="Mia"
 ```
 
 ### 环境变量优先级
@@ -132,17 +172,21 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 │   │   ├── report/        # 报告页面
 │   │   ├── history/       # 历史记录
 │   │   ├── profile/       # 个人主页
+│   │   ├── leaderboard/   # 排行榜
+│   │   ├── achievement/   # 成就系统
+│   │   ├── learning-plan/ # 学习计划
 │   │   └── api/           # API 路由
 │   ├── components/        # React 组件
 │   │   ├── ui/            # 基础 UI 组件
 │   │   ├── conversation/  # 对话相关组件
 │   │   ├── assessment/    # 评测相关组件
-│   │   └── report/        # 报告相关组件
+│   │   ├── report/        # 报告相关组件
+│   │   └── export/        # 导出相关组件
 │   ├── hooks/             # 自定义 Hooks
 │   ├── lib/               # 工具库
 │   │   ├── prisma.ts      # Prisma 客户端
-│   │   ├── openai.ts      # OpenAI 客户端
-│   │   ├── anthropic.ts   # Anthropic 客户端
+│   │   ├── auth.ts        # NextAuth 配置
+│   │   ├── session.ts     # 会话管理
 │   │   ├── llm-adapter.ts # LLM 协议适配器
 │   │   └── api-client.ts  # API 客户端
 │   └── modules/           # 业务模块
@@ -151,7 +195,7 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 │       ├── assessment/    # 评测纠错
 │       ├── user-data/     # 用户数据
 │       ├── report/        # 报告生成
-│       └── frontier/      # 前沿功能（开发中）
+│       └── achievement/   # 成就系统
 └── .env.local.example     # 环境变量示例
 ```
 
@@ -159,16 +203,23 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 
 | 路由 | 方法 | 说明 |
 |------|------|------|
+| `/api/auth/[...nextauth]` | * | 认证相关 |
 | `/api/conversation/start` | POST | 开始对话 |
 | `/api/conversation/reply` | POST | 发送消息 |
 | `/api/conversation/end` | POST | 结束对话 |
+| `/api/conversation/active` | GET | 活跃会话 |
 | `/api/voice/transcribe` | POST | 语音识别 |
 | `/api/voice/synthesize` | POST | 语音合成 |
 | `/api/assessment/pronunciation` | POST | 发音评分 |
 | `/api/assessment/grammar` | POST | 语法纠错 |
 | `/api/report/[sessionId]` | GET | 获取报告 |
-| `/api/user/history` | GET | 历史记录 |
 | `/api/user/profile` | GET | 用户信息 |
+| `/api/user/history` | GET | 历史记录 |
+| `/api/learning-plan` | GET/PUT | 学习计划 |
+| `/api/leaderboard` | GET | 排行榜 |
+| `/api/achievement` | GET | 成就列表 |
+| `/api/export/csv` | GET | 导出 CSV |
+| `/api/export/pdf` | GET | 导出报告 |
 
 ## 开发命令
 
