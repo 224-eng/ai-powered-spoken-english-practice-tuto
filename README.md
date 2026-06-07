@@ -6,10 +6,14 @@
 
 ### 核心功能
 - **场景对话**：提供面试、点餐、会议、酒店、购物等真实场景
+- **自定义场景**：支持用户创建个性化对话场景，由 AI 自动生成系统提示词和开场白
 - **语音识别**：基于 Whisper / mimo 的高精度语音转文字
 - **发音评测**：逐词打分，精准定位发音问题
 - **语法纠错**：智能识别语法错误并提供正确表达
 - **AI 隐性纠错**：AI 在对话中自然复述正确表达，潜移默化学习
+- **AI 文本清理**：自动移除 AI 回复中的 emoji 和 markdown 符号，保持纯口语化表达
+- **流式输出**：AI 回复支持流式逐字显示，减少等待感
+- **翻译功能**：支持将 AI 英文回复翻译成中文，辅助理解
 - **课后报告**：练习结束自动生成个性化学习报告
 - **积分系统**：练习积分累计，激励持续学习
 
@@ -24,6 +28,9 @@
 - **排行榜**：用户积分排名
 - **成就系统**：解锁成就徽章
 - **数据导出**：导出练习数据为 CSV / TXT 报告
+
+### 设置
+- **前端设置页面**：支持在网页上直接配置 LLM / ASR / TTS 的 API Key、Base URL、Model 等参数，无需手动编辑 .env 文件（数据库优先，env 回退）
 
 ## 技术栈
 
@@ -175,6 +182,7 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 │   │   ├── leaderboard/   # 排行榜
 │   │   ├── achievement/   # 成就系统
 │   │   ├── learning-plan/ # 学习计划
+│   │   ├── settings/      # 前端设置页面
 │   │   └── api/           # API 路由
 │   ├── components/        # React 组件
 │   │   ├── ui/            # 基础 UI 组件
@@ -188,6 +196,8 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 │   │   ├── auth.ts        # NextAuth 配置
 │   │   ├── session.ts     # 会话管理
 │   │   ├── llm-adapter.ts # LLM 协议适配器
+│   │   ├── settings.ts    # 动态配置管理
+│   │   ├── text-clean.ts  # AI 文本清理工具
 │   │   └── api-client.ts  # API 客户端
 │   └── modules/           # 业务模块
 │       ├── voice-engine/  # 语音引擎（ASR/TTS）
@@ -204,10 +214,13 @@ TTS_VOICE="FunAudioLLM/CosyVoice2-0.5B:alex"
 | 路由 | 方法 | 说明 |
 |------|------|------|
 | `/api/auth/[...nextauth]` | * | 认证相关 |
-| `/api/conversation/start` | POST | 开始对话 |
+| `/api/conversation/start` | POST | 开始对话（支持自定义场景） |
 | `/api/conversation/reply` | POST | 发送消息 |
+| `/api/conversation/reply-stream` | POST | 发送消息（流式 SSE） |
 | `/api/conversation/end` | POST | 结束对话 |
 | `/api/conversation/active` | GET | 活跃会话 |
+| `/api/settings` | GET/PUT | API 配置管理 |
+| `/api/translate` | POST | 文本翻译 |
 | `/api/voice/transcribe` | POST | 语音识别 |
 | `/api/voice/synthesize` | POST | 语音合成 |
 | `/api/assessment/pronunciation` | POST | 发音评分 |
