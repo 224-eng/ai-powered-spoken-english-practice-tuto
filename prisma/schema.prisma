@@ -46,6 +46,7 @@ model Session {
 
   // Future fields (reserved)
   adaptiveDifficulty String?
+  systemPrompt       String?  // 保存自定义场景的系统提示词
 }
 
 model Turn {

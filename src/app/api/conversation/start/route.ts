@@ -4,12 +4,18 @@ import { chatCompletion } from "@/lib/llm-adapter";
 import { getSceneById } from "@/modules/conversation/scenes";
 import { getPersonaById, getDifficultyById } from "@/modules/conversation/personas";
 import { getCurrentUser } from "@/lib/session";
+import { cleanAIText } from "@/lib/text-clean";
 
 interface StartConversationRequest {
   sceneId: string;
   personaId?: string;
   difficultyId?: string;
   provider?: "openai" | "anthropic";
+  customScene?: {
+    name: string;
+    description: string;
+    icon: string;
+  };
 }
 
 export async function POST(request: NextRequest) {
@@ -24,15 +30,81 @@ export async function POST(request: NextRequest) {
     }
 
     const body: StartConversationRequest = await request.json();
-    const { sceneId, personaId = "friendly", difficultyId = "intermediate", provider } = body;
+    const { sceneId, personaId = "friendly", difficultyId = "intermediate", provider, customScene } = body;
 
-    // 验证场景是否存在
-    const scene = getSceneById(sceneId);
-    if (!scene) {
-      return NextResponse.json(
-        { success: false, error: "场景不存在" },
-        { status: 400 }
-      );
+    let scene;
+
+    if (sceneId === "custom" && customScene) {
+      // 自定义场景：用 LLM 生成 system prompt 和开场白
+      const generated = await chatCompletion({
+        messages: [
+          {
+            role: "system",
+            content: `You output ONLY valid JSON. No explanation, no markdown, no code blocks.
+
+Generate a JSON object with exactly two fields:
+{
+  "systemPrompt": "A system prompt in English for an AI role-play conversation. Tell the AI who it is, what to do, to use natural English, and to give brief feedback on the user's English after each response.",
+  "openingLine": "An opening line the AI says to start the conversation."
+}`,
+          },
+          {
+            role: "user",
+            content: `Scene: ${customScene.name}. ${customScene.description}`,
+          },
+        ],
+        provider,
+        maxTokens: 1000,
+        temperature: 0.7,
+      });
+
+      try {
+        // 提取 JSON（处理各种可能的格式）
+        let jsonStr = generated.content.trim();
+
+        // 去掉 markdown 代码块
+        const codeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+        if (codeBlockMatch) {
+          jsonStr = codeBlockMatch[1].trim();
+        }
+
+        // 尝试找到 JSON 对象
+        const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+        if (jsonMatch) {
+          jsonStr = jsonMatch[0];
+        }
+
+        const parsed = JSON.parse(jsonStr);
+
+        if (!parsed.systemPrompt || !parsed.openingLine) {
+          throw new Error("缺少 systemPrompt 或 openingLine 字段");
+        }
+
+        scene = {
+          id: `custom-${Date.now()}`,
+          name: customScene.name,
+          nameEn: customScene.name,
+          description: customScene.description,
+          icon: customScene.icon || "💬",
+          systemPrompt: parsed.systemPrompt,
+          openingLine: parsed.openingLine,
+        };
+      } catch (e) {
+        console.error("解析自定义场景配置失败:", e, "原始内容:", generated.content);
+        return NextResponse.json(
+          { success: false, error: "生成场景配置失败，请重试" },
+          { status: 500 }
+        );
+      }
+    } else {
+      // 预设场景
+      scene = getSceneById(sceneId);
+      if (!scene) {
+        return NextResponse.json(
+          { success: false, error: "场景不存在" },
+          { status: 400 }
+        );
+      }
     }
 
     // 获取人设和难度配置
@@ -57,11 +129,13 @@ export async function POST(request: NextRequest) {
     const session = await prisma.session.create({
       data: {
         userId: user.id,
-        sceneId,
+        // 自定义场景：在 sceneId 中保存场景名称以便历史记录显示
+        sceneId: sceneId === "custom" ? `custom:${scene.name}` : sceneId,
         persona: personaId,
         difficulty: difficultyId,
         status: "active",
         totalTurns: 0,
+        systemPrompt,
       },
     });
 
@@ -75,13 +149,16 @@ export async function POST(request: NextRequest) {
       maxTokens: 200,
     });
 
+    // 清理开场白中的表情和符号
+    const openingLine = cleanAIText(aiResponse.content);
+
     // 保存开场白到 Turn 表
     await prisma.turn.create({
       data: {
         sessionId: session.id,
         turnIndex: 0,
         role: "assistant",
-        text: aiResponse.content,
+        text: openingLine,
       },
     });
 
@@ -95,7 +172,7 @@ export async function POST(request: NextRequest) {
       success: true,
       data: {
         sessionId: session.id,
-        openingLine: aiResponse.content,
+        openingLine,
         scene: {
           id: scene.id,
           name: scene.name,

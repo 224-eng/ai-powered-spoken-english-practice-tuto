@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 
 export async function GET() {
   try {
@@ -38,10 +38,10 @@ export async function GET() {
 
     // 添加数据行
     for (const session of sessions) {
-      const scene = getSceneById(session.sceneId);
+      const scene = getSceneInfo(session.sceneId);
       const row = [
         session.id,
-        scene?.name || session.sceneId,
+        scene.name,
         session.persona,
         session.difficulty,
         session.totalTurns,

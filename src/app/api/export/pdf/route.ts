@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/session";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 
 export async function GET() {
   try {
@@ -57,8 +57,8 @@ export async function GET() {
     content += `${"=".repeat(60)}\n\n`;
 
     for (const session of sessions) {
-      const scene = getSceneById(session.sceneId);
-      const sceneName = scene?.name || session.sceneId;
+      const scene = getSceneInfo(session.sceneId);
+      const sceneName = scene.name;
 
       content += `场景: ${sceneName}\n`;
       content += `时间: ${session.startedAt.toLocaleString("zh-CN")}\n`;

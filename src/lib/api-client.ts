@@ -43,6 +43,11 @@ export interface StartConversationParams {
   personaId?: string;
   difficultyId?: string;
   provider?: "openai" | "anthropic";
+  customScene?: {
+    name: string;
+    description: string;
+    icon: string;
+  };
 }
 
 export interface StartConversationResult {
@@ -103,6 +108,7 @@ export interface StreamEvent {
   totalTurns?: number;
   isMaxTurns?: boolean;
   remainingTurns?: number;
+  cleanedText?: string;
   error?: string;
 }
 

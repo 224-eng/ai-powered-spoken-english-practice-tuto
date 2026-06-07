@@ -27,14 +27,14 @@ export async function GET(
         where: { id: sessionId },
         select: { sceneId: true },
       });
-      const { getSceneById } = await import("@/modules/conversation/scenes");
-      const scene = session ? getSceneById(session.sceneId) : null;
+      const { getSceneInfo } = await import("@/modules/conversation/scenes");
+      const sceneInfo = session ? getSceneInfo(session.sceneId) : null;
 
       return NextResponse.json({
         success: true,
         data: {
           sessionId,
-          sceneName: scene?.name || "口语练习",
+          sceneName: sceneInfo?.name || "口语练习",
           content: existingReport.content,
           averageScore: existingReport.averageScore,
           totalTurns: existingReport.totalTurns,
