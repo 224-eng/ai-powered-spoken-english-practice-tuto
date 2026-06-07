@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { HistoryList } from "@/components/history/HistoryList";
 import { ActiveSessionCard } from "@/components/history/ActiveSessionCard";
-import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import type { ActiveSession } from "@/lib/api-client";
 
 interface HistoryItem {
@@ -34,7 +34,7 @@ export default function HistoryPage() {
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(false);
+  const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [showReportTip, setShowReportTip] = useState(isReportGenerating);
@@ -57,17 +57,12 @@ export default function HistoryPage() {
     setError(null);
 
     try {
-      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=10&status=completed`);
+      const response = await fetch(`/api/user/history?page=${pageNum}&pageSize=${pageSize}&status=completed`);
       const result = await response.json();
 
       if (result.success) {
-        if (pageNum === 1) {
-          setItems(result.data.items);
-        } else {
-          setItems((prev) => [...prev, ...result.data.items]);
-        }
+        setItems(result.data.items);
         setTotal(result.data.total);
-        setHasMore(result.data.hasMore);
       } else {
         setError(result.error || "加载失败");
       }
@@ -81,14 +76,22 @@ export default function HistoryPage() {
   useEffect(() => {
     if (isAuthenticated) {
       fetchActiveSessions();
-      fetchHistory(1);
     }
   }, [isAuthenticated]);
 
-  const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchHistory(nextPage);
+  useEffect(() => {
+    if (isAuthenticated) {
+      fetchHistory(page);
+    }
+  }, [isAuthenticated, page, pageSize]);
+
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setPage(1);
   };
 
   const handleResumeSession = (sessionId: string) => {
@@ -155,26 +158,25 @@ export default function HistoryPage() {
       {/* 已完成的历史记录 */}
       <div className="space-y-3">
         <h2 className="text-lg font-medium">已完成的练习</h2>
-        <HistoryList items={items} />
+
+        {isLoading ? (
+          <div className="flex justify-center p-8">
+            <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
+          </div>
+        ) : (
+          <>
+            <HistoryList items={items} />
+
+            <Pagination
+              total={total}
+              page={page}
+              pageSize={pageSize}
+              onPageChange={handlePageChange}
+              onPageSizeChange={handlePageSizeChange}
+            />
+          </>
+        )}
       </div>
-
-      {hasMore && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            onClick={handleLoadMore}
-            disabled={isLoading}
-          >
-            {isLoading ? "加载中..." : "加载更多"}
-          </Button>
-        </div>
-      )}
-
-      {isLoading && items.length === 0 && (
-        <div className="flex justify-center p-8">
-          <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
-        </div>
-      )}
     </div>
   );
 }
