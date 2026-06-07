@@ -26,6 +26,9 @@ export async function GET(
         turns: {
           orderBy: { turnIndex: "asc" },
         },
+        grammarCorrections: {
+          orderBy: { turnIndex: "asc" },
+        },
       },
     });
 
@@ -49,6 +52,13 @@ export async function GET(
     const persona = getPersonaById(session.persona);
     const difficulty = getDifficultyById(session.difficulty);
 
+    // 按 turnIndex 分组语法纠错
+    const grammarByTurn: Record<number, typeof session.grammarCorrections> = {};
+    for (const gc of session.grammarCorrections) {
+      if (!grammarByTurn[gc.turnIndex]) grammarByTurn[gc.turnIndex] = [];
+      grammarByTurn[gc.turnIndex].push(gc);
+    }
+
     // 格式化返回数据
     const turns = session.turns.map((turn) => ({
       id: turn.id,
@@ -57,6 +67,13 @@ export async function GET(
       text: turn.text,
       score: turn.score,
       createdAt: turn.createdAt.toISOString(),
+      grammarCorrections: (grammarByTurn[turn.turnIndex] || []).map((gc) => ({
+        original: gc.original,
+        corrected: gc.corrected,
+        explanation: gc.explanation,
+        example: gc.example,
+        severity: gc.severity,
+      })),
     }));
 
     return NextResponse.json({
