@@ -27,6 +27,11 @@ export interface ChatCompletionResult {
   };
 }
 
+export interface StreamChunk {
+  content: string;
+  done: boolean;
+}
+
 const DEFAULT_MODELS: Record<LLMProvider, string> = {
   openai: process.env.LLM_MODEL || process.env.OPENAI_MODEL || "gpt-4o",
   anthropic: process.env.ANTHROPIC_MODEL || "claude-3-5-sonnet-20241022",
@@ -124,4 +129,75 @@ async function anthropicChat(
       totalTokens: response.usage.input_tokens + response.usage.output_tokens,
     },
   };
+}
+
+// 流式输出支持
+export async function* chatCompletionStream(
+  options: ChatCompletionOptions
+): AsyncGenerator<StreamChunk> {
+  const {
+    messages,
+    provider = "openai",
+    model,
+    maxTokens = 1024,
+    temperature = 0.7,
+  } = options;
+
+  const selectedModel = model || DEFAULT_MODELS[provider];
+
+  if (provider === "openai") {
+    yield* openaiChatStream(messages, selectedModel, maxTokens, temperature);
+  } else {
+    yield* anthropicChatStream(messages, selectedModel, maxTokens, temperature);
+  }
+}
+
+async function* openaiChatStream(
+  messages: ChatMessage[],
+  model: string,
+  maxTokens: number,
+  temperature: number
+): AsyncGenerator<StreamChunk> {
+  const stream = await openai.chat.completions.create({
+    model,
+    messages,
+    max_tokens: maxTokens,
+    temperature,
+    stream: true,
+  });
+
+  for await (const chunk of stream) {
+    const content = chunk.choices[0]?.delta?.content || "";
+    const done = chunk.choices[0]?.finish_reason !== null;
+    yield { content, done };
+  }
+}
+
+async function* anthropicChatStream(
+  messages: ChatMessage[],
+  model: string,
+  maxTokens: number,
+  temperature: number
+): AsyncGenerator<StreamChunk> {
+  const systemMessage = messages.find((m) => m.role === "system");
+  const nonSystemMessages = messages.filter((m) => m.role !== "system");
+
+  const stream = await anthropic.messages.stream({
+    model,
+    max_tokens: maxTokens,
+    temperature,
+    system: systemMessage?.content,
+    messages: nonSystemMessages.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    })),
+  });
+
+  for await (const event of stream) {
+    if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+      yield { content: event.delta.text, done: false };
+    } else if (event.type === "message_stop") {
+      yield { content: "", done: true };
+    }
+  }
 }

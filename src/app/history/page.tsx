@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/useAuth";
 import { HistoryList } from "@/components/history/HistoryList";
@@ -25,6 +25,14 @@ interface HistoryItem {
 }
 
 export default function HistoryPage() {
+  return (
+    <Suspense fallback={<div className="flex justify-center p-8"><div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" /></div>}>
+      <HistoryContent />
+    </Suspense>
+  );
+}
+
+function HistoryContent() {
   const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const router = useRouter();
   const searchParams = useSearchParams();
