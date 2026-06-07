@@ -26,11 +26,11 @@
 ### 2.1 整体架构
 
 ```
-用户 → 浏览器录音 → ASR 语音识别 → LLM 对话 → TTS 语音合成 → 音频播放
-                                    ↓
+用户 → 浏览器录音 → ASR 语音识别 → LLM 对话（流式） → TTS 语音合成 → 音频播放
+                                    ↓（并行）
                               发音评测 + 语法纠错
                                     ↓
-                              课后报告生成
+                              课后报告生成（异步）
 ```
 
 ### 2.2 技术选型思考
@@ -44,6 +44,8 @@
 | ASR | OpenAI Whisper / mimo | 双协议适配，通过环境变量切换 |
 | TTS | CosyVoice2 / mimo | 双协议适配，支持多种音色 |
 | LLM | 双协议适配 | 灵活切换 OpenAI / Anthropic，不被单一供应商锁定 |
+| 流式输出 | SSE | 减少等待感，逐字显示 AI 回复 |
+| 配置管理 | 数据库 + env 回退 | 前端可配置，零配置也能启动 |
 
 ### 2.3 模块化设计
 
@@ -153,11 +155,68 @@ const pointsResult = await pointsService.calculateAndAwardPoints(
 );
 ```
 
-### 3.6 mimo ASR 返回多余标签
+### 3.6 自定义场景的 LLM 生成
+
+**问题**：用户创建自定义场景时，需要系统提示词和开场白，但这些无法预设。
+
+**解决方案**：使用 LLM 自动生成。请求时指定 JSON 输出格式，并处理推理模型可能返回 markdown 代码块的情况。
+
+```typescript
+// 提取 JSON（处理 markdown 代码块和推理模型输出）
+let jsonStr = generated.content.trim();
+const codeBlockMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+if (codeBlockMatch) jsonStr = codeBlockMatch[1].trim();
+const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
+if (jsonMatch) jsonStr = jsonMatch[0];
+```
+
+**另一个问题**：自定义场景的 systemPrompt 在后续对话中无法获取（sceneId 不对应预设场景）。
+
+**解决方案**：Session 模型新增可选 `systemPrompt` 字段，创建会话时保存，reply 路由优先使用保存的值。
+
+### 3.7 AI 回复中出现 emoji 和 markdown 符号
+
+**问题**：即使在提示词中明确要求不使用 emoji 和 markdown，部分模型仍会返回带格式的文本。
+
+**解决方案**：在 API 层做后处理，使用正则表达式清理非口语化内容。
+
+```typescript
+export function cleanAIText(text: string): string {
+  let cleaned = text;
+  // 移除 emoji
+  cleaned = cleaned.replace(/[\u{1F600}-\u{1F64F}...]/gu, "");
+  // 移除 markdown 格式
+  cleaned = cleaned.replace(/\*\*(.+?)\*\*/g, "$1");
+  cleaned = cleaned.replace(/^#{1,6}\s+/gm, "");
+  cleaned = cleaned.replace(/^[\s]*[-*+]\s+/gm, "");
+  return cleaned.trim();
+}
+```
+
+### 3.8 推理模型（DeepSeek R1）兼容
+
+**问题**：推理模型（如 DeepSeek R1）将实际回复放在 `reasoning_content` 字段而非 `content` 字段，导致返回空内容。
+
+**解决方案**：在 LLM 适配器中检测 `content` 为空时，自动从 `reasoning_content` 提取。
+
+```typescript
+let content = choice.message.content || "";
+if (!content && (choice.message as any).reasoning_content) {
+  content = (choice.message as any).reasoning_content;
+}
+```
+
+流式输出同理：
+
+```typescript
+const content = delta?.content || (delta as any)?.reasoning_content || "";
+```
+
+### 3.9 mimo ASR 返回多余标签
 
 **问题**：mimo ASR 返回的文本带有 `<think>`、`<chinese>` 等标签。
 
-**解决方案**：使用正则表达式清理这些标签。
+**解决方案**：使用正则表达式清理这些标签，提取为公共函数供所有 ASR provider 使用。
 
 ```typescript
 text = text
@@ -168,7 +227,7 @@ text = text
   .trim();
 ```
 
-### 3.7 课后报告生成阻塞用户
+### 3.10 课后报告生成阻塞用户
 
 **问题**：结束对话时需要等待报告生成，用户体验差。
 
@@ -207,7 +266,29 @@ return transcribeWithOpenAI(audioBlob, apiKey, baseURL, model);
 选择场景 → 对话练习 → 实时评测 → 课后报告 → 历史记录 → 积分激励 → 成就解锁
 ```
 
-### 4.4 用户体验细节
+### 4.4 流式输出与并行处理
+
+AI 回复采用 SSE（Server-Sent Events）流式输出，用户无需等待完整回复生成。同时发音评测与 LLM 流式生成并行执行，减少整体等待时间。
+
+```typescript
+// 用户消息保存与 LLM 请求并行
+const userSavePromise = prisma.turn.create({...});
+for await (const chunk of chatCompletionStream({...})) {
+  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "content", content: chunk.content })}\n\n`));
+}
+// AI 回复保存与会话更新并行
+await Promise.all([prisma.turn.create({...}), prisma.session.update({...})]);
+```
+
+### 4.5 动态配置系统
+
+API 配置采用"数据库优先、环境变量回退"的策略。用户在前端设置页面修改的配置存入数据库，优先级高于 .env 文件。未配置时自动使用环境变量，零配置即可启动。
+
+### 4.6 自定义场景
+
+用户可创建个性化对话场景，系统通过 LLM 自动生成 systemPrompt 和 openingLine。场景信息编码在 sceneId 中（`custom:场景名称`），并持久化 systemPrompt 到 Session 模型，确保后续对话回复能正确构建上下文。
+
+### 4.7 用户体验细节
 
 - 录音超时自动停止（1 分钟）
 - 对话轮次控制（最多 10 轮）
@@ -215,6 +296,8 @@ return transcribeWithOpenAI(audioBlob, apiKey, baseURL, model);
 - 报告异步生成（不阻塞用户）
 - 分页组件（支持自定义每页条数）
 - 用户头像展示（对话气泡中显示真实头像）
+- AI 文本清理（自动去除 emoji 和 markdown 符号）
+- 翻译功能（AI 回复可翻译成中文辅助理解）
 
 ---
 
