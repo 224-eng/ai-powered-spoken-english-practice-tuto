@@ -50,6 +50,10 @@ async function synthesizeWithMimo(
     messages: [
       {
         role: "user",
+        content: "请朗读以下内容",
+      },
+      {
+        role: "assistant",
         content: text,
       },
     ],
