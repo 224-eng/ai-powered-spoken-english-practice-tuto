@@ -205,6 +205,8 @@ export default function PracticePage() {
       setIsMaxTurns(replyResult.isMaxTurns);
 
       // 7. 生成 AI 语音
+      console.log("TTS 调试 - replyResult.reply:", replyResult.reply);
+      console.log("TTS 调试 - reply 长度:", replyResult.reply?.length);
       if (replyResult.reply && replyResult.reply.trim()) {
         try {
           const audioBlob = await synthesizeSpeechAPI(replyResult.reply);
@@ -218,6 +220,8 @@ export default function PracticePage() {
         } catch (ttsError) {
           console.error("TTS 失败:", ttsError);
         }
+      } else {
+        console.warn("TTS 跳过: reply 为空");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "处理失败");
