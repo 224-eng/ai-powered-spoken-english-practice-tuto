@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { LeaderboardList } from "@/components/leaderboard/LeaderboardList";
-import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import type { LeaderboardData } from "@/lib/api-client";
 import { getLeaderboardAPI } from "@/lib/api-client";
 
@@ -11,6 +11,7 @@ export default function LeaderboardPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -19,22 +20,8 @@ export default function LeaderboardPage() {
     setError(null);
 
     try {
-      const result = await getLeaderboardAPI(pageNum, 20);
-      if (pageNum === 1) {
-        setData(result);
-      } else {
-        setData((prev) =>
-          prev
-            ? {
-                ...result,
-                leaderboard: [
-                  ...prev.leaderboard,
-                  ...result.leaderboard,
-                ],
-              }
-            : result
-        );
-      }
+      const result = await getLeaderboardAPI(pageNum, pageSize);
+      setData(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : "加载失败");
     } finally {
@@ -44,14 +31,17 @@ export default function LeaderboardPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      fetchLeaderboard(1);
+      fetchLeaderboard(page);
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, page, pageSize]);
 
-  const handleLoadMore = () => {
-    const nextPage = page + 1;
-    setPage(nextPage);
-    fetchLeaderboard(nextPage);
+  const handlePageChange = (newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setPage(1);
   };
 
   if (isLoading && !data) {
@@ -92,19 +82,22 @@ export default function LeaderboardPage() {
       )}
 
       {/* 排行榜列表 */}
-      <LeaderboardList users={data.leaderboard} />
-
-      {/* 加载更多 */}
-      {data.hasMore && (
-        <div className="flex justify-center">
-          <Button
-            variant="outline"
-            onClick={handleLoadMore}
-            disabled={isLoading}
-          >
-            {isLoading ? "加载中..." : "加载更多"}
-          </Button>
+      {isLoading ? (
+        <div className="flex justify-center p-8">
+          <div className="h-8 w-8 animate-spin rounded-full border-4 border-foreground border-t-transparent" />
         </div>
+      ) : (
+        <>
+          <LeaderboardList users={data.leaderboard} />
+
+          <Pagination
+            total={data.total}
+            page={page}
+            pageSize={pageSize}
+            onPageChange={handlePageChange}
+            onPageSizeChange={handlePageSizeChange}
+          />
+        </>
       )}
     </div>
   );
