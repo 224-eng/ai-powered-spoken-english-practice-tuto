@@ -1,6 +1,7 @@
 # SpeakEasy - AI 英语口语陪练
 
 一款 AI 驱动的英语口语练习工具，支持场景对话、实时发音评测、语法纠错与课后报告生成。
+demo视频链接:https://www.bilibili.com/video/BV1g9Et61ExC/?spm_id_from=333.1387.homepage.video_card.click&vd_source=aecdab9d4992c687995d46cef16f51b9
 
 ## 功能特性
 
