@@ -12,13 +12,14 @@ import { ErrorList } from "@/components/assessment/ErrorList";
 import {
   transcribeAudioAPI,
   synthesizeSpeechAPI,
-  replyConversationAPI,
+  replyConversationStreamAPI,
   endConversationAPI,
   assessPronunciationAPI,
   checkGrammarAPI,
   getSessionDetailAPI,
+  translateAPI,
 } from "@/lib/api-client";
-import type { AssessPronunciationResult, CheckGrammarResult } from "@/lib/api-client";
+import type { AssessPronunciationResult, CheckGrammarResult, SessionTurnGrammar } from "@/lib/api-client";
 
 interface Message {
   id: string;
@@ -28,6 +29,9 @@ interface Message {
   audioUrl?: string;
   assessment?: AssessPronunciationResult;
   grammar?: CheckGrammarResult;
+  score?: number | null;
+  isHistorical?: boolean;
+  translation?: string;
 }
 
 export default function PracticePage() {
@@ -43,6 +47,7 @@ export default function PracticePage() {
   const [totalTurns, setTotalTurns] = useState(0);
   const [isMaxTurns, setIsMaxTurns] = useState(false);
   const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -88,12 +93,46 @@ export default function PracticePage() {
 
         // 如果有历史对话记录，加载到消息列表
         if (turns.length > 0) {
-          const historicalMessages: Message[] = turns.map((turn) => ({
-            id: turn.id,
-            role: turn.role as "user" | "assistant",
-            content: turn.text,
-            timestamp: new Date(turn.createdAt).toLocaleTimeString(),
-          }));
+          const historicalMessages: Message[] = turns.map((turn) => {
+            const msg: Message = {
+              id: turn.id,
+              role: turn.role as "user" | "assistant",
+              content: turn.text,
+              timestamp: new Date(turn.createdAt).toLocaleTimeString(),
+              score: turn.score,
+              isHistorical: true,
+            };
+            // 用户消息：附加发音评分和语法纠错
+            if (turn.role === "user") {
+              if (turn.score !== null) {
+                msg.assessment = {
+                  overallScore: turn.score,
+                  fluency: 0,
+                  accuracy: 0,
+                  completeness: 0,
+                  wordScores: [],
+                  feedback: "",
+                  suggestions: [],
+                };
+              }
+              if (turn.grammarCorrections && turn.grammarCorrections.length > 0) {
+                msg.grammar = {
+                  hasErrors: true,
+                  corrections: turn.grammarCorrections.map((gc) => ({
+                    original: gc.original,
+                    corrected: gc.corrected,
+                    explanation: gc.explanation,
+                    example: gc.example,
+                    severity: gc.severity as "low" | "medium" | "high",
+                    type: "grammar",
+                  })),
+                  overallFeedback: "",
+                  correctedText: "",
+                };
+              }
+            }
+            return msg;
+          });
           setMessages(historicalMessages);
         } else {
           // 新对话，从 sessionStorage 加载开场白
@@ -148,80 +187,91 @@ export default function PracticePage() {
       };
       setMessages((prev) => [...prev, userMessage]);
 
-      // 3. 先调用对话回复 API（创建用户消息并获取 AI 回复）
-      const replyResult = await replyConversationAPI({
-        sessionId,
-        userMessage: userText,
-      });
-
-      // 使用 reply API 返回的 turnIndex（数据库中的实际索引）
-      const userTurnIndex = replyResult.turnIndex - 1;
-
-      // 4. 并行调用发音评分和语法纠错
-      const [pronunciationResult, grammarResult] = await Promise.all([
-        assessPronunciationAPI({
-          sessionId,
-          turnIndex: userTurnIndex,
-          userText,
-          expectedText: messages[messages.length - 1]?.content || "",
-        }).catch((err) => {
-          console.error("发音评分失败:", err);
-          return null;
-        }),
-        checkGrammarAPI({
-          sessionId,
-          turnIndex: userTurnIndex,
-          text: userText,
-        }).catch((err) => {
-          console.error("语法检查失败:", err);
-          return null;
-        }),
-      ]);
-
-      // 4. 更新用户消息，添加评分结果
-      setMessages((prev) =>
-        prev.map((msg) =>
-          msg.id === userMessageId
-            ? {
-                ...msg,
-                assessment: pronunciationResult || undefined,
-                grammar: grammarResult || undefined,
-              }
-            : msg
-        )
-      );
-
-      // 5. 添加 AI 回复
+      // 3. 先添加 AI 消息占位，然后流式更新
+      const aiMessageId = `ai-${Date.now()}`;
       const aiMessage: Message = {
-        id: `ai-${Date.now()}`,
+        id: aiMessageId,
         role: "assistant",
-        content: replyResult.reply,
+        content: "",
         timestamp: new Date().toLocaleTimeString(),
       };
       setMessages((prev) => [...prev, aiMessage]);
 
-      // 6. 更新轮次
-      setTotalTurns(replyResult.totalTurns);
-      setIsMaxTurns(replyResult.isMaxTurns);
+      let fullReply = "";
+      // 用于收集并行评估结果
+      let assessmentPromise: Promise<[any, any]> | null = null;
+      const expectedText = messages[messages.length - 1]?.content || "";
 
-      // 7. 生成 AI 语音
-      console.log("TTS 调试 - replyResult.reply:", replyResult.reply);
-      console.log("TTS 调试 - reply 长度:", replyResult.reply?.length);
-      if (replyResult.reply && replyResult.reply.trim()) {
+      // 4. 流式调用对话回复 API，收到 start 事件时并行发起评分
+      await replyConversationStreamAPI(
+        { sessionId, userMessage: userText },
+        (event) => {
+          if (event.type === "start" && event.turnIndex) {
+            // 收到 start 事件，立即并行发起发音评分和语法纠错
+            const userTurnIndex = event.turnIndex - 1;
+            assessmentPromise = Promise.all([
+              assessPronunciationAPI({
+                sessionId,
+                turnIndex: userTurnIndex,
+                userText,
+                expectedText,
+              }).catch((err) => {
+                console.error("发音评分失败:", err);
+                return null;
+              }),
+              checkGrammarAPI({
+                sessionId,
+                turnIndex: userTurnIndex,
+                text: userText,
+              }).catch((err) => {
+                console.error("语法检查失败:", err);
+                return null;
+              }),
+            ]);
+          } else if (event.type === "content" && event.content) {
+            fullReply += event.content;
+            setMessages((prev) =>
+              prev.map((msg) =>
+                msg.id === aiMessageId ? { ...msg, content: fullReply } : msg
+              )
+            );
+          } else if (event.type === "done") {
+            setTotalTurns(event.totalTurns || 0);
+            setIsMaxTurns(event.isMaxTurns || false);
+          }
+        }
+      );
+
+      // 5. 等待评分结果（如果还没完成的话）并更新 UI
+      if (assessmentPromise) {
+        const [pronunciationResult, grammarResult]: [AssessPronunciationResult | null, CheckGrammarResult | null] = await assessmentPromise;
+        setMessages((prev) =>
+          prev.map((msg) =>
+            msg.id === userMessageId
+              ? {
+                  ...msg,
+                  assessment: pronunciationResult || undefined,
+                  grammar: grammarResult || undefined,
+                }
+              : msg
+          )
+        );
+      }
+
+      // 6. 生成 AI 语音
+      if (fullReply && fullReply.trim()) {
         try {
-          const audioBlob = await synthesizeSpeechAPI(replyResult.reply);
-          const audioUrl = URL.createObjectURL(audioBlob);
+          const ttsBlob = await synthesizeSpeechAPI(fullReply);
+          const audioUrl = URL.createObjectURL(ttsBlob);
           setCurrentAudioUrl(audioUrl);
           setMessages((prev) =>
             prev.map((msg) =>
-              msg.id === aiMessage.id ? { ...msg, audioUrl } : msg
+              msg.id === aiMessageId ? { ...msg, audioUrl } : msg
             )
           );
         } catch (ttsError) {
           console.error("TTS 失败:", ttsError);
         }
-      } else {
-        console.warn("TTS 跳过: reply 为空");
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "处理失败");
@@ -237,6 +287,39 @@ export default function PracticePage() {
       router.push("/history?report=generating");
     } catch (err) {
       setError(err instanceof Error ? err.message : "结束对话失败");
+    }
+  };
+
+  // 按需生成历史消息的 TTS
+  const handlePlayHistorical = async (messageId: string, text: string) => {
+    try {
+      const ttsBlob = await synthesizeSpeechAPI(text);
+      const audioUrl = URL.createObjectURL(ttsBlob);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId ? { ...msg, audioUrl, isHistorical: false } : msg
+        )
+      );
+      setCurrentAudioUrl(audioUrl);
+    } catch (err) {
+      console.error("TTS 失败:", err);
+    }
+  };
+
+  // 翻译 AI 消息
+  const handleTranslate = async (messageId: string, text: string) => {
+    setTranslatingId(messageId);
+    try {
+      const translation = await translateAPI(text);
+      setMessages((prev) =>
+        prev.map((msg) =>
+          msg.id === messageId ? { ...msg, translation } : msg
+        )
+      );
+    } catch (err) {
+      console.error("翻译失败:", err);
+    } finally {
+      setTranslatingId(null);
     }
   };
 
@@ -282,8 +365,41 @@ export default function PracticePage() {
                 <audio controls src={message.audioUrl} className="h-8 w-64" />
               </div>
             )}
+            {/* 历史 AI 消息：按需播放按钮 */}
+            {message.role === "assistant" && message.isHistorical && !message.audioUrl && (
+              <div className="ml-11">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePlayHistorical(message.id, message.content)}
+                >
+                  播放语音
+                </Button>
+              </div>
+            )}
+            {/* AI 消息：翻译按钮和翻译结果 */}
+            {message.role === "assistant" && (
+              <div className="ml-11 space-y-2">
+                {!message.translation && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground"
+                    disabled={translatingId === message.id}
+                    onClick={() => handleTranslate(message.id, message.content)}
+                  >
+                    {translatingId === message.id ? "翻译中..." : "翻译成中文"}
+                  </Button>
+                )}
+                {message.translation && (
+                  <div className="rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+                    {message.translation}
+                  </div>
+                )}
+              </div>
+            )}
             {/* 发音评分 */}
-            {message.assessment && (
+            {message.assessment && !message.isHistorical && (
               <div className="ml-11 space-y-3 rounded-lg border border-border p-4">
                 <ScoreOverview
                   overallScore={message.assessment.overallScore}
@@ -302,6 +418,14 @@ export default function PracticePage() {
                     {message.assessment.feedback}
                   </p>
                 )}
+              </div>
+            )}
+            {/* 历史发音评分（仅显示总分） */}
+            {message.assessment && message.isHistorical && message.score !== null && (
+              <div className="ml-11">
+                <span className="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-sm">
+                  发音评分: <span className="font-semibold">{message.score}</span>
+                </span>
               </div>
             )}
             {/* 语法纠错 */}

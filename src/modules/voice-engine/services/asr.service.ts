@@ -3,6 +3,17 @@ export interface TranscriptionResult {
   duration?: number;
 }
 
+// 清理 ASR 返回文本中的思考标签和多余格式
+function cleanASRText(text: string): string {
+  return text
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(/<chinese>[\s\S]*?<\/chinese>/g, "")
+    .replace(/<english>[\s\S]*?<\/english>/g, "")
+    .replace(/<[^>]+>/g, "") // 清理其他 XML 标签
+    .replace(/^\d+\.\s*/, "") // 清理开头的编号，如 "1. "
+    .trim();
+}
+
 // OpenAI Whisper 格式
 async function transcribeWithOpenAI(
   audioBlob: Blob,
@@ -53,7 +64,7 @@ async function transcribeWithOpenAI(
   }
 
   const result = await response.json();
-  return { text: result.text };
+  return { text: cleanASRText(result.text) };
 }
 
 // mimo-v2.5-asr 格式
@@ -111,16 +122,7 @@ async function transcribeWithMimo(
   // mimo 返回的是 chat completion 格式，需要从回复中提取文本
   let text = result.choices?.[0]?.message?.content || "";
 
-  // 清理 mimo 模型返回的思考标签和多余格式
-  text = text
-    .replace(/<think>[\s\S]*?<\/think>/g, "")
-    .replace(/<chinese>[\s\S]*?<\/chinese>/g, "")
-    .replace(/<english>[\s\S]*?<\/english>/g, "")
-    .replace(/<[^>]+>/g, "") // 清理其他 XML 标签
-    .replace(/^\d+\.\s*/, "") // 清理开头的编号，如 "1. "
-    .trim();
-
-  return { text };
+  return { text: cleanASRText(text) };
 }
 
 export async function transcribeAudio(

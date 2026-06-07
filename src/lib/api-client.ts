@@ -96,6 +96,59 @@ export interface ReplyResult {
   remainingTurns: number;
 }
 
+export interface StreamEvent {
+  type: "start" | "content" | "done" | "error";
+  turnIndex?: number;
+  content?: string;
+  totalTurns?: number;
+  isMaxTurns?: boolean;
+  remainingTurns?: number;
+  error?: string;
+}
+
+export async function replyConversationStreamAPI(
+  params: ReplyParams,
+  onEvent: (event: StreamEvent) => void
+): Promise<void> {
+  const response = await fetch("/api/conversation/reply-stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(params),
+  });
+
+  if (!response.ok) {
+    const error = await response.json();
+    throw new Error(error.error || "对话回复失败");
+  }
+
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error("无法读取流");
+
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n\n");
+    buffer = lines.pop() || "";
+
+    for (const line of lines) {
+      if (line.startsWith("data: ")) {
+        try {
+          const event: StreamEvent = JSON.parse(line.slice(6));
+          onEvent(event);
+          if (event.type === "done" || event.type === "error") return;
+        } catch {
+          // ignore parse errors
+        }
+      }
+    }
+  }
+}
+
 export async function replyConversationAPI(
   params: ReplyParams
 ): Promise<ReplyResult> {
@@ -279,6 +332,14 @@ export async function getActiveSessionsAPI(): Promise<ActiveSession[]> {
   return result.data.sessions;
 }
 
+export interface SessionTurnGrammar {
+  original: string;
+  corrected: string;
+  explanation: string;
+  example: string;
+  severity: string;
+}
+
 export interface SessionTurn {
   id: string;
   turnIndex: number;
@@ -286,6 +347,7 @@ export interface SessionTurn {
   text: string;
   score: number | null;
   createdAt: string;
+  grammarCorrections?: SessionTurnGrammar[];
 }
 
 export interface SessionDetail {
@@ -491,6 +553,25 @@ export async function seedAchievementsAPI(): Promise<void> {
   if (!result.success) {
     throw new Error(result.error || "初始化成就数据失败");
   }
+}
+
+export async function translateAPI(
+  text: string,
+  provider?: "openai" | "anthropic"
+): Promise<string> {
+  const response = await fetch("/api/translate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, provider }),
+  });
+
+  const result = await response.json();
+
+  if (!result.success) {
+    throw new Error(result.error || "翻译失败");
+  }
+
+  return result.data.translation;
 }
 
 export async function exportCSV(): Promise<void> {
