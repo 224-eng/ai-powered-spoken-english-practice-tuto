@@ -37,7 +37,7 @@ async function synthesizeWithOpenAI(
   };
 }
 
-// mimo-v2.5-tts 格式（假设也使用 chat/completions 端点）
+// mimo-v2.5-tts 格式（也使用 chat/completions 端点）
 async function synthesizeWithMimo(
   text: string,
   apiKey: string,
@@ -53,7 +53,7 @@ async function synthesizeWithMimo(
         content: text,
       },
     ],
-    tts_options: {
+    audio: {
       voice,
     },
   };
@@ -101,7 +101,8 @@ export async function synthesizeSpeech(
     process.env.OPENAI_BASE_URL ||
     "https://api.openai.com/v1";
   const model = process.env.TTS_MODEL || "tts-1";
-  const defaultVoice = provider === "mimo" ? "alex" : `${model}:alex`;
+  // mimo 默认用 Mia（英文女声），OpenAI 用 alex
+  const defaultVoice = provider === "mimo" ? "Mia" : `${model}:alex`;
   const ttsVoice = voice || process.env.TTS_VOICE || defaultVoice;
 
   console.log("TTS 调试:", {
