@@ -40,8 +40,9 @@
 | 框架 | Next.js 16 | 全栈框架，前后端一体，部署简单 |
 | UI | Tailwind + shadcn/ui | 开发效率高，风格统一 |
 | 数据库 | SQLite + Prisma | 轻量级，无需额外部署，Prisma 类型安全 |
-| ASR | OpenAI Whisper | 识别准确率高，API 标准化 |
-| TTS | CosyVoice2 | 中文效果好，支持多种音色 |
+| 认证 | NextAuth.js | 支持多种登录方式（GitHub OAuth、邮箱验证码） |
+| ASR | OpenAI Whisper / mimo | 双协议适配，通过环境变量切换 |
+| TTS | CosyVoice2 / mimo | 双协议适配，支持多种音色 |
 | LLM | 双协议适配 | 灵活切换 OpenAI / Anthropic，不被单一供应商锁定 |
 
 ### 2.3 模块化设计
@@ -208,10 +209,12 @@ return transcribeWithOpenAI(audioBlob, apiKey, baseURL, model);
 
 ### 4.4 用户体验细节
 
-- 录音超时自动停止（12秒）
+- 录音超时自动停止（1 分钟）
+- 对话轮次控制（最多 10 轮）
 - 对话恢复（支持继续未完成的对话）
 - 报告异步生成（不阻塞用户）
 - 分页组件（支持自定义每页条数）
+- 用户头像展示（对话气泡中显示真实头像）
 
 ---
 
