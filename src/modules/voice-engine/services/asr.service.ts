@@ -3,31 +3,20 @@ export interface TranscriptionResult {
   duration?: number;
 }
 
-export async function transcribeAudio(
-  audioBlob: Blob
+// OpenAI Whisper 格式
+async function transcribeWithOpenAI(
+  audioBlob: Blob,
+  apiKey: string,
+  baseURL: string,
+  model: string
 ): Promise<TranscriptionResult> {
-  const apiKey = process.env.ASR_API_KEY || process.env.SILICONFLOW_API_KEY || process.env.OPENAI_API_KEY;
-  const baseURL = process.env.ASR_BASE_URL || process.env.OPENAI_BASE_URL || "https://api.openai.com/v1";
-  const model = process.env.ASR_MODEL || process.env.WHISPER_MODEL || "whisper-1";
-
-  console.log("ASR 调试:", {
-    apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
-    baseURL,
-    model,
-    blobSize: audioBlob.size,
-  });
-
-  // 将 Blob 转换为 Buffer
   const arrayBuffer = await audioBlob.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  // 手动构建 multipart/form-data
   const boundary = `----FormBoundary${Date.now()}`;
   const filename = "audio.webm";
 
   const parts: Buffer[] = [];
-
-  // file 字段
   parts.push(
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${filename}"\r\nContent-Type: ${audioBlob.type || "audio/webm"}\r\n\r\n`
@@ -35,22 +24,16 @@ export async function transcribeAudio(
   );
   parts.push(buffer);
   parts.push(Buffer.from("\r\n"));
-
-  // model 字段
   parts.push(
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="model"\r\n\r\n${model}\r\n`
     )
   );
-
-  // language 字段
   parts.push(
     Buffer.from(
       `--${boundary}\r\nContent-Disposition: form-data; name="language"\r\n\r\nen\r\n`
     )
   );
-
-  // 结束标记
   parts.push(Buffer.from(`--${boundary}--\r\n`));
 
   const body = Buffer.concat(parts);
@@ -66,10 +49,105 @@ export async function transcribeAudio(
 
   if (!response.ok) {
     const errorText = await response.text();
-    console.error(`ASR 错误 (${response.status}):`, errorText);
-    throw new Error(`语音识别失败: ${response.status} ${errorText}`);
+    throw new Error(`OpenAI ASR 错误 (${response.status}): ${errorText}`);
   }
 
   const result = await response.json();
   return { text: result.text };
+}
+
+// mimo-v2.5-asr 格式
+async function transcribeWithMimo(
+  audioBlob: Blob,
+  apiKey: string,
+  baseURL: string,
+  model: string
+): Promise<TranscriptionResult> {
+  // 将音频转换为 Base64
+  const arrayBuffer = await audioBlob.arrayBuffer();
+  const base64Audio = Buffer.from(arrayBuffer).toString("base64");
+
+  // mimo 只支持 wav/mp3，浏览器录音是 webm，需要指定正确的 MIME
+  // 尝试使用 audio/webm，如果不支持再报错
+  const mimeType = audioBlob.type || "audio/webm";
+  const dataUrl = `data:${mimeType};base64,${base64Audio}`;
+
+  const requestBody = {
+    model,
+    messages: [
+      {
+        role: "user",
+        content: [
+          {
+            type: "input_audio",
+            input_audio: {
+              data: dataUrl,
+            },
+          },
+        ],
+      },
+    ],
+    asr_options: {
+      language: "en",
+    },
+  };
+
+  const response = await fetch(`${baseURL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "api-key": apiKey,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(requestBody),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`mimo ASR 错误 (${response.status}): ${errorText}`);
+  }
+
+  const result = await response.json();
+
+  // mimo 返回的是 chat completion 格式，需要从回复中提取文本
+  const text = result.choices?.[0]?.message?.content || "";
+  return { text };
+}
+
+export async function transcribeAudio(
+  audioBlob: Blob
+): Promise<TranscriptionResult> {
+  const provider = process.env.ASR_PROVIDER || "openai";
+  const apiKey =
+    process.env.ASR_API_KEY ||
+    process.env.SILICONFLOW_API_KEY ||
+    process.env.OPENAI_API_KEY;
+  const baseURL =
+    process.env.ASR_BASE_URL ||
+    process.env.OPENAI_BASE_URL ||
+    "https://api.openai.com/v1";
+  const model =
+    process.env.ASR_MODEL || process.env.WHISPER_MODEL || "whisper-1";
+
+  console.log("ASR 调试:", {
+    provider,
+    apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
+    baseURL,
+    model,
+    blobSize: audioBlob.size,
+  });
+
+  if (!apiKey) {
+    throw new Error("ASR API Key 未配置");
+  }
+
+  if (provider === "mimo") {
+    return transcribeWithMimo(
+      audioBlob,
+      apiKey,
+      baseURL || "https://api.xiaomimimo.com/v1",
+      model || "mimo-v2.5-asr"
+    );
+  }
+
+  return transcribeWithOpenAI(audioBlob, apiKey, baseURL, model);
 }
