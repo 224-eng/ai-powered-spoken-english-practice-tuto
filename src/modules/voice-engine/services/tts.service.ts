@@ -105,9 +105,16 @@ export async function synthesizeSpeech(
     process.env.OPENAI_BASE_URL ||
     "https://api.openai.com/v1";
   const model = process.env.TTS_MODEL || "tts-1";
-  // mimo 默认用 Mia（英文女声），OpenAI 用 alex
-  const defaultVoice = provider === "mimo" ? "Mia" : `${model}:alex`;
-  const ttsVoice = voice || process.env.TTS_VOICE || defaultVoice;
+
+  // mimo 只需要简单音色名，其他提供商需要 模型名:角色名 格式
+  let ttsVoice: string;
+  if (voice) {
+    ttsVoice = voice;
+  } else if (provider === "mimo") {
+    ttsVoice = process.env.TTS_VOICE || "Mia";
+  } else {
+    ttsVoice = process.env.TTS_VOICE || `${model}:alex`;
+  }
 
   console.log("TTS 调试:", {
     provider,
