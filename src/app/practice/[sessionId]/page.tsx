@@ -42,6 +42,7 @@ export default function PracticePage() {
   const [error, setError] = useState<string | null>(null);
   const [totalTurns, setTotalTurns] = useState(0);
   const [isMaxTurns, setIsMaxTurns] = useState(false);
+  const [userAvatarUrl, setUserAvatarUrl] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -52,6 +53,25 @@ export default function PracticePage() {
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // 获取用户头像
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const fetchUserProfile = async () => {
+      try {
+        const response = await fetch("/api/user/profile");
+        const result = await response.json();
+        if (result.success && result.data.user.avatarUrl) {
+          setUserAvatarUrl(result.data.user.avatarUrl);
+        }
+      } catch (err) {
+        console.error("获取用户头像失败:", err);
+      }
+    };
+
+    fetchUserProfile();
+  }, [isAuthenticated]);
 
   // 加载会话历史（支持恢复对话）
   useEffect(() => {
@@ -249,6 +269,7 @@ export default function PracticePage() {
               role={message.role}
               content={message.content}
               timestamp={message.timestamp}
+              avatarUrl={message.role === "user" ? userAvatarUrl : null}
             />
             {message.audioUrl && (
               <div className="ml-11">

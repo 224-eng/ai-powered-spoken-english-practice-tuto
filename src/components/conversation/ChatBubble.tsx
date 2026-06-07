@@ -6,10 +6,11 @@ interface ChatBubbleProps {
   role: "user" | "assistant";
   content: string;
   timestamp?: string;
+  avatarUrl?: string | null;
   className?: string;
 }
 
-export function ChatBubble({ role, content, timestamp, className }: ChatBubbleProps) {
+export function ChatBubble({ role, content, timestamp, avatarUrl, className }: ChatBubbleProps) {
   const isUser = role === "user";
 
   return (
@@ -22,13 +23,26 @@ export function ChatBubble({ role, content, timestamp, className }: ChatBubblePr
     >
       <div
         className={cn(
-          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm",
+          "flex h-8 w-8 shrink-0 items-center justify-center rounded-full overflow-hidden",
           isUser
             ? "bg-foreground text-background"
             : "bg-muted text-foreground"
         )}
       >
-        {isUser ? "U" : "AI"}
+        {isUser && avatarUrl ? (
+          <img
+            src={avatarUrl}
+            alt="头像"
+            className="h-full w-full object-cover"
+            onError={(e) => {
+              // 头像加载失败时显示默认首字母
+              (e.target as HTMLImageElement).style.display = "none";
+              (e.target as HTMLImageElement).parentElement!.innerHTML = '<span class="text-sm">U</span>';
+            }}
+          />
+        ) : (
+          <span className="text-sm">{isUser ? "U" : "AI"}</span>
+        )}
       </div>
       <div
         className={cn(
