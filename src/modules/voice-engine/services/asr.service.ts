@@ -128,38 +128,29 @@ async function transcribeWithMimo(
 export async function transcribeAudio(
   audioBlob: Blob
 ): Promise<TranscriptionResult> {
-  const provider = process.env.ASR_PROVIDER || "openai";
-  const apiKey =
-    process.env.ASR_API_KEY ||
-    process.env.SILICONFLOW_API_KEY ||
-    process.env.OPENAI_API_KEY;
-  const baseURL =
-    process.env.ASR_BASE_URL ||
-    process.env.OPENAI_BASE_URL ||
-    "https://api.openai.com/v1";
-  const model =
-    process.env.ASR_MODEL || process.env.WHISPER_MODEL || "whisper-1";
+  const { getASRConfig } = await import("@/lib/settings");
+  const config = await getASRConfig();
 
   console.log("ASR 调试:", {
-    provider,
-    apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
-    baseURL,
-    model,
+    provider: config.provider,
+    apiKeyPrefix: config.apiKey ? config.apiKey.slice(0, 8) + "..." : "undefined",
+    baseURL: config.baseURL,
+    model: config.model,
     blobSize: audioBlob.size,
   });
 
-  if (!apiKey) {
+  if (!config.apiKey) {
     throw new Error("ASR API Key 未配置");
   }
 
-  if (provider === "mimo") {
+  if (config.provider === "mimo") {
     return transcribeWithMimo(
       audioBlob,
-      apiKey,
-      baseURL || "https://api.xiaomimimo.com/v1",
-      model || "mimo-v2.5-asr"
+      config.apiKey,
+      config.baseURL || "https://api.xiaomimimo.com/v1",
+      config.model || "mimo-v2.5-asr"
     );
   }
 
-  return transcribeWithOpenAI(audioBlob, apiKey, baseURL, model);
+  return transcribeWithOpenAI(audioBlob, config.apiKey, config.baseURL, config.model);
 }

@@ -131,49 +131,41 @@ export async function synthesizeSpeech(
   text: string,
   voice?: string
 ): Promise<SynthesizeResult> {
-  const provider = process.env.TTS_PROVIDER || "openai";
-  const apiKey =
-    process.env.TTS_API_KEY ||
-    process.env.SILICONFLOW_API_KEY ||
-    process.env.OPENAI_API_KEY;
-  const baseURL =
-    process.env.TTS_BASE_URL ||
-    process.env.OPENAI_BASE_URL ||
-    "https://api.openai.com/v1";
-  const model = process.env.TTS_MODEL || "tts-1";
+  const { getTTSConfig } = await import("@/lib/settings");
+  const config = await getTTSConfig();
 
   // mimo 只需要简单音色名，其他提供商需要 模型名:角色名 格式
   let ttsVoice: string;
   if (voice) {
     ttsVoice = voice;
-  } else if (provider === "mimo") {
-    ttsVoice = process.env.TTS_VOICE || "Mia";
+  } else if (config.provider === "mimo") {
+    ttsVoice = config.voice || "Mia";
   } else {
-    ttsVoice = process.env.TTS_VOICE || `${model}:alex`;
+    ttsVoice = config.voice || `${config.model}:alex`;
   }
 
   console.log("TTS 调试:", {
-    provider,
-    apiKeyPrefix: apiKey ? apiKey.slice(0, 8) + "..." : "undefined",
-    baseURL,
-    model,
+    provider: config.provider,
+    apiKeyPrefix: config.apiKey ? config.apiKey.slice(0, 8) + "..." : "undefined",
+    baseURL: config.baseURL,
+    model: config.model,
     voice: ttsVoice,
     textLength: text.length,
   });
 
-  if (!apiKey) {
+  if (!config.apiKey) {
     throw new Error("TTS API Key 未配置");
   }
 
-  if (provider === "mimo") {
+  if (config.provider === "mimo") {
     return synthesizeWithMimo(
       text,
-      apiKey,
-      baseURL || "https://api.xiaomimimo.com/v1",
-      model || "mimo-v2.5-tts",
+      config.apiKey,
+      config.baseURL || "https://api.xiaomimimo.com/v1",
+      config.model || "mimo-v2.5-tts",
       ttsVoice
     );
   }
 
-  return synthesizeWithOpenAI(text, apiKey, baseURL, model, ttsVoice);
+  return synthesizeWithOpenAI(text, config.apiKey, config.baseURL, config.model, ttsVoice);
 }

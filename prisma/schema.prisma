@@ -148,3 +148,8 @@ model UserAchievement {
 
   @@unique([userId, achievementId])
 }
+
+model Setting {
+  key   String @id
+  value String
+}

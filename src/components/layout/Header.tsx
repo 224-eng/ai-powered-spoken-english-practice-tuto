@@ -13,6 +13,7 @@ const navItems = [
   { href: "/leaderboard", label: "排行" },
   { href: "/achievement", label: "成就" },
   { href: "/profile", label: "我的" },
+  { href: "/settings", label: "设置" },
 ];
 
 export function Header() {
