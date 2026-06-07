@@ -111,12 +111,13 @@ async function transcribeWithMimo(
   // mimo 返回的是 chat completion 格式，需要从回复中提取文本
   let text = result.choices?.[0]?.message?.content || "";
 
-  // 清理 mimo 模型返回的思考标签
+  // 清理 mimo 模型返回的思考标签和多余格式
   text = text
     .replace(/<think>[\s\S]*?<\/think>/g, "")
     .replace(/<chinese>[\s\S]*?<\/chinese>/g, "")
     .replace(/<english>[\s\S]*?<\/english>/g, "")
     .replace(/<[^>]+>/g, "") // 清理其他 XML 标签
+    .replace(/^\d+\.\s*/, "") // 清理开头的编号，如 "1. "
     .trim();
 
   return { text };
