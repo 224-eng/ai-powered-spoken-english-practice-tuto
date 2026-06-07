@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { chatCompletion } from "@/lib/llm-adapter";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 
 export interface ReportData {
   sessionId: string;
@@ -40,7 +40,7 @@ export class ReportGenerator {
       throw new Error("会话不存在");
     }
 
-    const scene = getSceneById(session.sceneId);
+    const sceneInfo = getSceneInfo(session.sceneId);
 
     // 计算评分统计
     const scoredTurns = session.turns.filter((t) => t.score !== null);
@@ -70,7 +70,7 @@ export class ReportGenerator {
 
     // 生成报告内容
     const reportContent = await this.generateReportContent({
-      sceneName: scene?.name || session.sceneId,
+      sceneName: sceneInfo.name,
       totalTurns: session.totalTurns,
       duration: session.duration,
       averageScore,
@@ -83,7 +83,7 @@ export class ReportGenerator {
 
     return {
       sessionId,
-      sceneName: scene?.name || session.sceneId,
+      sceneName: sceneInfo.name,
       totalTurns: session.totalTurns,
       duration: session.duration,
       averageScore: Math.round(averageScore),

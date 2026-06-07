@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { chatCompletionStream } from "@/lib/llm-adapter";
 import { getSceneById } from "@/modules/conversation/scenes";
 import { getPersonaById, getDifficultyById } from "@/modules/conversation/personas";
+import { cleanAIText } from "@/lib/text-clean";
 
 const MAX_TURNS = 10;
 
@@ -58,22 +59,32 @@ export async function POST(request: NextRequest) {
     const persona = getPersonaById(session.persona);
     const difficulty = getDifficultyById(session.difficulty);
 
-    if (!scene || !persona || !difficulty) {
+    // 构建系统提示词：优先使用保存的 systemPrompt（自定义场景），否则从配置构建
+    let systemPrompt: string;
+    if (session.systemPrompt) {
+      systemPrompt = [
+        session.systemPrompt,
+        `\nCurrent turn: ${Math.floor(currentTurnIndex / 2) + 1} of ${MAX_TURNS}`,
+        "If the user goes off-topic, gently guide them back to the conversation scenario.",
+        "Implicit Correction: If the user makes grammar or vocabulary mistakes, do NOT explicitly point them out. Instead, naturally incorporate the correct form into your response.",
+        "IMPORTANT: This is a spoken conversation. Do NOT use emojis, markdown symbols (*, **, #, -, etc.), bullet points, or any special formatting. Write in plain conversational English as if you are speaking naturally.",
+      ].join("\n\n");
+    } else if (scene && persona && difficulty) {
+      systemPrompt = [
+        scene.systemPrompt,
+        persona.systemPromptSuffix,
+        difficulty.systemPromptSuffix,
+        `\nCurrent turn: ${Math.floor(currentTurnIndex / 2) + 1} of ${MAX_TURNS}`,
+        "If the user goes off-topic, gently guide them back to the conversation scenario.",
+        "Implicit Correction: If the user makes grammar or vocabulary mistakes, do NOT explicitly point them out. Instead, naturally incorporate the correct form into your response.",
+        "IMPORTANT: This is a spoken conversation. Do NOT use emojis, markdown symbols (*, **, #, -, etc.), bullet points, or any special formatting. Write in plain conversational English as if you are speaking naturally.",
+      ].join("\n\n");
+    } else {
       return new Response(
         JSON.stringify({ success: false, error: "会话配置异常" }),
         { status: 500, headers: { "Content-Type": "application/json" } }
       );
     }
-
-    // 构建系统提示词
-    const systemPrompt = [
-      scene.systemPrompt,
-      persona.systemPromptSuffix,
-      difficulty.systemPromptSuffix,
-      `\nCurrent turn: ${Math.floor(currentTurnIndex / 2) + 1} of ${MAX_TURNS}`,
-      "If the user goes off-topic, gently guide them back to the conversation scenario.",
-      "Implicit Correction: If the user makes grammar or vocabulary mistakes, do NOT explicitly point them out. Instead, naturally incorporate the correct form into your response.",
-    ].join("\n\n");
 
     // 构建对话历史
     const messages = [
@@ -127,6 +138,9 @@ export async function POST(request: NextRequest) {
           // 等待用户消息保存完成（如果还没完成的话）
           await userSavePromise;
 
+          // 清理回复中的表情和符号
+          const cleanedContent = cleanAIText(fullContent);
+
           // 保存 AI 回复和更新会话并行执行
           const newTotalTurns = Math.floor((currentTurnIndex + 2) / 2);
           const isMaxTurns = newTotalTurns >= MAX_TURNS;
@@ -137,7 +151,7 @@ export async function POST(request: NextRequest) {
                 sessionId,
                 turnIndex: currentTurnIndex + 1,
                 role: "assistant",
-                text: fullContent,
+                text: cleanedContent,
               },
             }),
             prisma.session.update({
@@ -146,7 +160,7 @@ export async function POST(request: NextRequest) {
             }),
           ]);
 
-          // 发送完成信号
+          // 发送完成信号（包含清理后的文本，前端可用它替换流式内容）
           controller.enqueue(
             encoder.encode(`data: ${JSON.stringify({
               type: "done",
@@ -154,6 +168,7 @@ export async function POST(request: NextRequest) {
               totalTurns: newTotalTurns,
               isMaxTurns,
               remainingTurns: MAX_TURNS - newTotalTurns,
+              cleanedText: cleanedContent,
             })}\n\n`)
           );
 

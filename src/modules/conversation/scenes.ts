@@ -74,3 +74,12 @@ After each response, provide brief feedback on their English usage.`,
 export function getSceneById(id: string): Scene | undefined {
   return scenes.find((scene) => scene.id === id);
 }
+
+// 获取场景信息，支持自定义场景（sceneId 格式为 "custom:场景名称"）
+export function getSceneInfo(sceneId: string): { name: string; icon: string } {
+  if (sceneId.startsWith("custom:")) {
+    return { name: sceneId.slice(7), icon: "✨" };
+  }
+  const scene = getSceneById(sceneId);
+  return { name: scene?.name || sceneId, icon: scene?.icon || "💬" };
+}

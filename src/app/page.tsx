@@ -9,6 +9,7 @@ import { DifficultyPicker } from "@/components/conversation/DifficultyPicker";
 import { Scene } from "@/modules/conversation/scenes";
 import { Persona, DifficultyOption } from "@/modules/conversation/personas";
 import { startConversationAPI } from "@/lib/api-client";
+import type { StartConversationParams } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 
 export default function HomePage() {
@@ -30,11 +31,22 @@ export default function HomePage() {
     setError(null);
 
     try {
-      const result = await startConversationAPI({
+      const params: StartConversationParams = {
         sceneId: selectedScene.id,
         personaId: selectedPersona?.id || "friendly",
         difficultyId: selectedDifficulty?.id || "intermediate",
-      });
+      };
+
+      // 自定义场景传递场景数据
+      if (selectedScene.id === "custom") {
+        params.customScene = {
+          name: selectedScene.name,
+          description: selectedScene.description,
+          icon: selectedScene.icon,
+        };
+      }
+
+      const result = await startConversationAPI(params);
 
       // 将开场白存入 sessionStorage
       sessionStorage.setItem(`openingLine-${result.sessionId}`, result.openingLine);

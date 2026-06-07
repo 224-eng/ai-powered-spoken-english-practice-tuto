@@ -95,8 +95,9 @@ async function openaiChat(
 
   const choice = response.choices[0];
   let content = choice.message.content || "";
+  // 推理模型（如 DeepSeek R1）可能把实际内容放在 reasoning_content 中
   if (!content && (choice.message as any).reasoning_content) {
-    console.warn("警告: content 为空，reasoning_content 存在，可能需要增加 max_tokens");
+    content = (choice.message as any).reasoning_content;
   }
 
   return {
@@ -190,7 +191,9 @@ async function* openaiChatStream(
   });
 
   for await (const chunk of stream) {
-    const content = chunk.choices[0]?.delta?.content || "";
+    const delta = chunk.choices[0]?.delta;
+    // 推理模型可能把内容放在 reasoning_content 中
+    const content = delta?.content || (delta as any)?.reasoning_content || "";
     const done = chunk.choices[0]?.finish_reason !== null;
     yield { content, done };
   }

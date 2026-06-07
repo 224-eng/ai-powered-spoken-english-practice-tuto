@@ -1,5 +1,5 @@
 import { sessionRepository, SessionSummary } from "../repositories/session.repository";
-import { getSceneById } from "@/modules/conversation/scenes";
+import { getSceneInfo } from "@/modules/conversation/scenes";
 
 export interface HistoryItem {
   id: string;
@@ -44,12 +44,12 @@ export class HistoryService {
     ]);
 
     const items: HistoryItem[] = sessions.map((session) => {
-      const scene = getSceneById(session.sceneId);
+      const scene = getSceneInfo(session.sceneId);
       return {
         id: session.id,
         sceneId: session.sceneId,
-        sceneName: scene?.name || session.sceneId,
-        sceneIcon: scene?.icon || "📚",
+        sceneName: scene.name,
+        sceneIcon: scene.icon,
         persona: session.persona,
         difficulty: session.difficulty,
         status: session.status,
@@ -74,11 +74,11 @@ export class HistoryService {
       return null;
     }
 
-    const scene = getSceneById(session.sceneId);
+    const scene = getSceneInfo(session.sceneId);
     return {
       ...session,
-      sceneName: scene?.name || session.sceneId,
-      sceneIcon: scene?.icon || "📚",
+      sceneName: scene.name,
+      sceneIcon: scene.icon,
     };
   }
 
