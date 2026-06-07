@@ -11,7 +11,7 @@ export default function LeaderboardPage() {
   const { isAuthenticated, isLoading: authLoading } = useAuth(true);
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [pageSize, setPageSize] = useState(10);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
