@@ -76,19 +76,55 @@ async function synthesizeWithMimo(
     throw new Error(`mimo TTS 错误 (${response.status}): ${errorText}`);
   }
 
-  // mimo TTS 可能返回 base64 音频或直接返回音频流
+  // mimo TTS 返回格式
   const result = await response.json();
+  console.log("mimo TTS 响应:", JSON.stringify(result, null, 2).slice(0, 500));
 
   // 尝试从响应中提取音频
-  if (result.choices?.[0]?.message?.audio) {
-    // 如果返回 base64 音频
-    const base64Audio = result.choices[0].message.audio;
-    const audioBuffer = Buffer.from(base64Audio, "base64");
-    return { audioBuffer, contentType: "audio/mpeg" };
+  const message = result.choices?.[0]?.message;
+
+  // 检查各种可能的音频格式
+  if (message?.audio) {
+    const audioData = message.audio;
+
+    // 如果是字符串（base64）
+    if (typeof audioData === "string") {
+      const audioBuffer = Buffer.from(audioData, "base64");
+      return { audioBuffer, contentType: "audio/mpeg" };
+    }
+
+    // 如果是对象，可能包含 data 或 url 字段
+    if (typeof audioData === "object") {
+      if (audioData.data) {
+        const audioBuffer = Buffer.from(audioData.data, "base64");
+        return { audioBuffer, contentType: audioData.content_type || "audio/mpeg" };
+      }
+      if (audioData.url) {
+        // 如果返回的是 URL，需要再次请求获取音频
+        const audioResponse = await fetch(audioData.url);
+        const arrayBuffer = await audioResponse.arrayBuffer();
+        return {
+          audioBuffer: Buffer.from(arrayBuffer),
+          contentType: "audio/mpeg",
+        };
+      }
+    }
   }
 
-  // 如果返回的是音频 URL 或其他格式，需要根据实际响应调整
-  throw new Error("mimo TTS 响应格式不支持，请检查 API 文档");
+  // 如果 message.content 包含音频数据
+  if (message?.content && typeof message.content === "string") {
+    // 可能是 base64 编码的音频
+    try {
+      const audioBuffer = Buffer.from(message.content, "base64");
+      if (audioBuffer.length > 100) {
+        return { audioBuffer, contentType: "audio/mpeg" };
+      }
+    } catch {
+      // 不是 base64，忽略
+    }
+  }
+
+  throw new Error("mimo TTS 响应格式不支持: " + JSON.stringify(result).slice(0, 200));
 }
 
 export async function synthesizeSpeech(
